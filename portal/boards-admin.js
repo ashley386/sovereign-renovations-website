@@ -145,7 +145,7 @@
   function optRow(o) {
     var b = cur, box = $('ab-opts'), d = document.createElement('div'), pick = chosen(b);
     d.className = 'ab-opt' + (pick && pick.id === o.id ? ' chosen' : '');
-    var photo = o.photo ? 'center/cover url(' + o.photo + ')' : (o.bg || '#f3efe7');
+    var photo = o.photo ? '#fff url(' + o.photo + ') center/contain no-repeat' : (o.bg || '#f3efe7');
     d.innerHTML =
       '<div class="ab-photo-col"><label class="ab-photo" style="background:' + esc(photo) + '"><input type="file" accept="image/*"><span>' + (o.photo || o.bg ? 'Replace photo' : '+ Upload photo') + '</span></label>' +
         '<button type="button" class="ab-fromlink">Get photo from link</button></div>' +
@@ -173,7 +173,7 @@
       lab.textContent = 'Getting photo…';
       return fetch('/api/portal/libimg/from-link', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: link }) })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || 'failed'); return j.url; }); })
-        .then(function (url) { o.photo = url; d.querySelector('.ab-photo').style.background = 'center/cover url(' + url + ')'; lab.textContent = 'Replace photo'; save(); return true; })
+        .then(function (url) { o.photo = url; d.querySelector('.ab-photo').style.background = '#fff url(' + url + ') center/contain no-repeat'; lab.textContent = 'Replace photo'; save(); return true; })
         .catch(function () { lab.textContent = o.photo ? 'Replace photo' : 'Store blocked it – upload a photo'; return false; });
     };
     d.querySelector('.ab-fromlink').onclick = function () { d._getPhoto(); };
@@ -184,7 +184,7 @@
     };
     d.querySelector('input[type=file]').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return; var lab = d.querySelector('.ab-photo span'); lab.textContent = 'Uploading…';
-      uploadPhoto(f).then(function (url) { o.photo = url; d.querySelector('.ab-photo').style.background = 'center/cover url(' + url + ')'; lab.textContent = 'Replace photo'; save(); })
+      uploadPhoto(f).then(function (url) { o.photo = url; d.querySelector('.ab-photo').style.background = '#fff url(' + url + ') center/contain no-repeat'; lab.textContent = 'Replace photo'; save(); })
         .catch(function () { lab.textContent = 'Upload failed – try again'; });
     });
     d._calc(); box.appendChild(d);
