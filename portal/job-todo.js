@@ -12,6 +12,8 @@
     '.ap-sub-in.jt-has{overflow:visible;gap:10px}' +
     '.ap-sub-in .jt-scroll{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}' +
     '.ap-sub-in .jt-scroll::-webkit-scrollbar{display:none}' +
+    // On a computer the tabs wrap onto a second line instead of hiding off the edge; phones keep the swipe row.
+    '@media (min-width:900px){.ap-sub-in .jt-scroll{flex-wrap:wrap;overflow:visible}}' +
     '.ap-sub a.jt-btn{flex:none;align-self:center;background:#fff;border:1px solid var(--sr-ink);color:var(--sr-ink);' +
     'padding:7px 12px;letter-spacing:.12em}' +
     '.ap-sub a.jt-btn:hover{background:var(--sr-ink);color:var(--sr-cream)}';
