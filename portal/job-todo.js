@@ -8,8 +8,12 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '.ap-sub a.jt-btn{position:sticky;right:0;margin-left:auto;flex:none;align-self:center;background:#fff;border:1px solid var(--sr-ink);color:var(--sr-ink);' +
-    'padding:7px 12px;letter-spacing:.12em;box-shadow:-14px 0 10px #fff}' +
+    // The tabs scroll in their own row; the button sits beside that row (never on top of a tab).
+    '.ap-sub-in.jt-has{overflow:visible;gap:10px}' +
+    '.ap-sub-in .jt-scroll{display:flex;align-items:center;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}' +
+    '.ap-sub-in .jt-scroll::-webkit-scrollbar{display:none}' +
+    '.ap-sub a.jt-btn{flex:none;align-self:center;background:#fff;border:1px solid var(--sr-ink);color:var(--sr-ink);' +
+    'padding:7px 12px;letter-spacing:.12em}' +
     '.ap-sub a.jt-btn:hover{background:var(--sr-ink);color:var(--sr-cream)}';
   document.head.appendChild(css);
 
@@ -23,7 +27,11 @@
     var key = leadName ? slug(leadName.textContent === 'Lead' ? '' : leadName.textContent) : job();
     a.href = TODO + (key ? '#add-' + key : '');
   }
+  var row = document.createElement('div'); row.className = 'jt-scroll';
+  while (bar.firstChild) row.appendChild(bar.firstChild);
+  bar.appendChild(row); bar.classList.add('jt-has');
   set(); bar.appendChild(a);
+  var on = row.querySelector('a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   document.addEventListener('sr-portal-ready', set);
   if (leadName) new MutationObserver(set).observe(leadName, { childList: true, characterData: true, subtree: true });
 })();
