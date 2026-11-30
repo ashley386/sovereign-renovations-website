@@ -30,6 +30,7 @@
 
   /* ---------- side list ---------- */
   function status(b) {
+    if (b.hidden) return '<i class="st draft">Hidden</i>';
     if (b.status !== 'sent') return '<i class="st draft">Draft</i>';
     var o = chosen(b); if (!o) return '<i class="st wait">Waiting</i>';
     var up = over(b, o); return up ? '<i class="st up">+' + money(up) + ' over</i>' : '<i class="st ok">Chose ' + esc(o.letter) + '</i>';
@@ -37,16 +38,23 @@
   function side() {
     var html = '', total = 0;
     GROUPS.concat(boards.map(function (b) { return b.group; })).filter(function (g, i, a) { return g && a.indexOf(g) === i; }).forEach(function (g) {
-      var list = boards.filter(function (b) { return (b.group || 'Other') === g; }); if (!list.length) return;
+      var list = boards.filter(function (b) { return !b.hidden && (b.group || 'Other') === g; }); if (!list.length) return;
       html += '<div class="ab-group">' + esc(g) + '</div>' + list.map(function (b) {
         return '<a class="ab-item' + (cur && b.id === cur.id ? ' on' : '') + '" href="#' + b.id + '" data-id="' + b.id + '"><span>' + esc(b.name || 'Untitled board') + '</span>' + status(b) + '</a>';
       }).join('');
     });
-    boards.forEach(function (b) { var o = b.status === 'sent' && chosen(b); if (o) total += over(b, o); });
+    var hid = boards.filter(function (b) { return b.hidden; });
+    if (hid.length) {
+      var openHid = showHidden || (cur && cur.hidden);
+      html += '<button type="button" class="ab-hidtoggle" data-hidtoggle>' + (openHid ? '&#9662;' : '&#9656;') + ' Hidden boards (' + hid.length + ')</button>' +
+        (openHid ? hid.map(function (b) { return '<a class="ab-item ab-hid' + (cur && b.id === cur.id ? ' on' : '') + '" href="#' + b.id + '" data-id="' + b.id + '"><span>' + esc(b.name || 'Untitled board') + '</span>' + status(b) + '</a>'; }).join('') : '');
+    }
+    boards.forEach(function (b) { var o = !b.hidden && b.status === 'sent' && chosen(b); if (o) total += over(b, o); });
     $('ab-list').innerHTML = html || '<p class="ab-empty">No boards yet. Start one above, or start from a checklist.</p>';
     $('ab-total').innerHTML = 'Client upgrades so far <b>+' + money(total) + '</b>';
   }
-  $('ab-list').addEventListener('click', function (e) { var a = e.target.closest('[data-id]'); if (!a) return; e.preventDefault(); open(a.dataset.id); });
+  var showHidden = false;
+  $('ab-list').addEventListener('click', function (e) { if (e.target.closest('[data-hidtoggle]')) { showHidden = !(showHidden || (cur && cur.hidden)); side(); return; } var a = e.target.closest('[data-id]'); if (!a) return; e.preventDefault(); open(a.dataset.id); });
 
   /* ---------- editor ---------- */
   function open(id) {
@@ -67,7 +75,7 @@
     var b = cur, o = chosen(b), d = choiceDates()[b.id];
     main.innerHTML =
       '<section class="ab-card"><div class="ab-card-head"><h2>' + esc(b.name || 'Untitled board') + '</h2><div class="ab-status">' +
-        (b.status === 'sent' ? (o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Client chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on client</span>') : '<span class="st draft">Draft &middot; client can&rsquo;t see this yet</span>') +
+        (b.hidden ? '<span class="st draft">Hidden &middot; client can&rsquo;t see this</span>' : b.status === 'sent' ? (o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Client chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on client</span>') : '<span class="st draft">Draft &middot; client can&rsquo;t see this yet</span>') +
       '</div></div>' + lockHTML(b) + '<div class="ab-fields">' +
         '<label>Board name<input type="text" data-f="name" value="' + esc(b.name) + '"></label>' +
         '<label>Category<select data-f="group">' + GROUPS.map(function (g) { return '<option' + (g === b.group ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
@@ -83,6 +91,7 @@
         '<button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-photos">Get photos from links</button><span class="ab-photos-msg" id="ab-photos-msg"></span></section>' +
       '<div class="ab-footer"><span></span><div>' +
         '<button class="sr-btn ghost" type="button" id="ab-del">Delete board</button>' +
+        '<button class="sr-btn ghost" type="button" id="ab-hide">' + (b.hidden ? 'Unhide board' : 'Hide board') + '</button>' +
         '<a class="sr-btn ghost" href="selections.html#' + b.id + '">Preview as client</a>' +
         (b.status === 'sent' ? '<button class="sr-btn ghost" type="button" id="ab-unsend">Hide from client</button>' : '<button class="sr-btn" type="button" id="ab-send">Show to client&hellip;</button>') +
       '</div></div>' +
@@ -120,8 +129,15 @@
     var s = $('ab-send'); if (s) s.onclick = function () {
       if (!(b.options || []).length) { alert('Add at least one option first.'); return; }
       if (!confirm('Show "' + (b.name || 'this board') + '" to the client in their portal? Next you\'ll see the email to them and decide whether to send it.')) return;
-      b.status = 'sent'; b.sentAt = new Date().toISOString(); save(true); side(); editor();
+      b.status = 'sent'; delete b.hidden; b.sentAt = new Date().toISOString(); save(true); side(); editor();
       if (window.SRNotify) setTimeout(function () { SRNotify.open(SRNotify.templates.board(b)); }, 600);
+    };
+    $('ab-hide').onclick = function () {
+      if (b.hidden) { delete b.hidden; save(true); side(); editor(); return; }
+      if (b.status === 'sent' && !confirm('Hide "' + (b.name || 'this board') + '"? The client will no longer see it in their portal. You can unhide it any time.')) return;
+      b.hidden = true; if (b.status === 'sent') b.status = 'draft';
+      cur = boards.filter(function (x) { return !x.hidden; })[0] || b; save(true); side(); editor();
+      if (cur) history.replaceState(null, '', '#' + cur.id);
     };
     var u = $('ab-unsend'); if (u) u.onclick = function () { b.status = 'draft'; save(true); side(); editor(); };
   }
@@ -226,7 +242,8 @@
     SRLibrary.clearPending(b.name); save(true);
   });
 
-  open((location.hash || '').slice(1) || (boards[0] && boards[0].id));
+  var firstShown = boards.filter(function (b) { return !b.hidden; })[0] || boards[0];
+  open((location.hash || '').slice(1) || (firstShown && firstShown.id));
 })();
 
 (function () { var st = document.createElement('style'); st.textContent =
