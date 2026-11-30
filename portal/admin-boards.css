@@ -86,3 +86,7 @@
 
 .ab-hidtoggle { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--sr-rule); margin-top: 18px; padding: 14px 0 6px; font: inherit; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--sr-label); cursor: pointer; }
 .ab-item.ab-hid span:first-child { color: #8f897e; }
+.ab-linkwrap { position: relative; display: block; }
+.ab-open { position: absolute; right: 0; top: -24px; font-size: 12px; letter-spacing: .04em; text-transform: none; color: #8a6a2f; text-decoration: underline; font-weight: 500; }
+.ab-open:hover { color: var(--sr-ink); }
+.ab-open[hidden] { display: none; }

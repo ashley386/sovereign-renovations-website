@@ -153,7 +153,7 @@
         '<div class="ab-opt-top"><span class="pt-opt-letter">Option ' + esc(o.letter) + (pick && pick.id === o.id ? ' &middot; <b>client&#39;s choice</b>' : '') + '</span><button type="button" class="ab-x" title="Remove option">Remove</button></div>' +
         '<label>Name<input type="text" data-o="name" value="' + esc(o.name) + '"></label>' +
         '<label>Details<input type="text" data-o="details" value="' + esc(o.details) + '"></label>' +
-        '<div class="ab-row3"><label>Vendor<input type="text" data-o="vendor" value="' + esc(o.vendor) + '"></label><label>Link or item #<input type="text" data-o="link" placeholder="https://" value="' + esc(o.link) + '"></label><label>Qty<input type="number" min="1" data-o="qty" value="' + esc(o.qty || 1) + '"></label></div>' +
+        '<div class="ab-row3"><label>Vendor<input type="text" data-o="vendor" value="' + esc(o.vendor) + '"></label><label>Link or item #<span class="ab-linkwrap"><input type="text" data-o="link" placeholder="https://" value="' + esc(o.link) + '"><a class="ab-open" target="_blank" rel="noopener" title="Open the product page in a new tab">Open &#8599;</a></span></label><label>Qty<input type="number" min="1" data-o="qty" value="' + esc(o.qty || 1) + '"></label></div>' +
       '</div>' +
       '<div class="ab-price"><label>Your cost <em>only you see this</em><input type="number" min="0" step="0.01" data-o="cost" value="' + esc(o.cost || 0) + '"></label>' +
         '<div class="ab-calc"><span>Total cost</span><b class="ab-client"></b></div><div class="ab-calc"><span>Client sees</span><span class="ab-tag"></span></div></div>';
@@ -177,6 +177,9 @@
         .catch(function () { lab.textContent = o.photo ? 'Replace photo' : 'Store blocked it – upload a photo'; return false; });
     };
     d.querySelector('.ab-fromlink').onclick = function () { d._getPhoto(); };
+    var linkIn = d.querySelector('[data-o="link"]'), openA = d.querySelector('.ab-open');
+    function linkBtn() { var v = (linkIn.value || '').trim(), ok = /^https?:\/\/\S+$/i.test(v); openA.hidden = !ok; if (ok) openA.href = v; else openA.removeAttribute('href'); }
+    linkIn.addEventListener('input', linkBtn); linkBtn();
     d.querySelector('[data-o="link"]').addEventListener('change', function () { if (!o.photo && /^https:\/\//.test(o.link || '')) d._getPhoto(); });
     d.querySelector('.ab-x').onclick = function () {
       if (pick && pick.id === o.id && !confirm('The client chose this option. Remove it anyway?')) return;
