@@ -28,7 +28,9 @@
       '<div class="pt-options n' + Math.min(Math.max(opts.length, 1), 3) + '">' + opts.map(function (o) {
         var up = upgrade(b, o), img = o.photo ? 'center/cover url(' + o.photo + ')' : (o.bg || '#ece6da');
         return '<label class="pt-option"><input type="radio" name="' + esc(b.id) + '" value="' + esc(o.id) + '">' +
-          '<div class="pt-opt-img" style="background:' + esc(img) + '"></div>' +
+          (/^https?:\/\//i.test(o.link || '')
+            ? '<a class="pt-opt-img pt-opt-link" href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer" title="See this product" style="background:' + esc(img) + '"><span>View product &#8599;</span></a>'
+            : '<div class="pt-opt-img" style="background:' + esc(img) + '"></div>') +
           '<div class="pt-opt-body"><span class="pt-opt-letter">Option ' + esc(o.letter) + '</span><h4>' + esc(o.name) + '</h4>' + (o.details ? '<p>' + esc(o.details) + '</p>' : '') +
           '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? '+' + money(up) + ' over budget' : 'In budget') + '</span></div></label>';
       }).join('') + '</div>' +
@@ -46,6 +48,9 @@
   var st = document.createElement('style');
   st.textContent = '.pt-sel-board.locked .pt-option{cursor:default}.pt-sel-board.locked .pt-option:not(:has(input:checked)){opacity:.45}' +
     '.pt-lock{font-size:14px;background:#f6f1e6;padding:10px 12px;margin:14px 0 0;color:#5d5850}.pt-lock a{color:inherit}' +
+    '.pt-opt-link{display:flex;align-items:flex-end;justify-content:flex-end;text-decoration:none;cursor:pointer}' +
+    '.pt-opt-link span{margin:8px;background:rgba(255,255,255,.92);color:#2b2620;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;opacity:.85}' +
+    '.pt-opt-link:hover span{opacity:1;text-decoration:underline}' +
     '.pt-clear-row{margin-top:12px}.pt-clear{background:none;border:0;padding:0;font:inherit;font-size:14px;color:#8a6a3c;text-decoration:underline;cursor:pointer}';
   document.head.appendChild(st);
   var groups = [];

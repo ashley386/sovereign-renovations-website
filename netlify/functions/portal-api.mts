@@ -43,7 +43,7 @@ async function whoAmI() {
 type Opt = { id?: string; letter?: string; name?: string; details?: string; vendor?: string; link?: string; qty?: number; cost?: number; photo?: string; bg?: string }
 type Board = { id: string; name?: string; group?: string; due?: string; limit?: number; range?: string; showRange?: boolean; note?: string; status?: string; options?: Opt[] }
 
-// What a client sees of a board: only boards that were sent, no costs, vendors or links, just the upgrade amount.
+// What a client sees of a board: only boards that were sent, no costs or vendors; the product link and the amount over budget.
 // Boards whose choice the client can no longer change: locked by Ashley, or ordered (unless she unlocked it).
 function lockedBoards(boards: unknown, orders: any): Set<string> {
   const st = (orders && orders.items) || {}, out = new Set<string>()
@@ -65,7 +65,9 @@ function boardsForClient(boards: unknown, orders?: any): unknown[] {
       const price = (Number(o.cost) || 0) * (Number(o.qty) || 1)
       const limit = Number(b.limit) || 0
       const over = limit > 0 ? Math.max(0, Math.round(price - limit)) : 0
-      return { id: o.id, letter: o.letter || "", name: o.name || "", details: o.details || "", photo: o.photo || "", bg: o.bg || "", upgrade: over }
+      // The product link goes to the client too (web links only), so they can click the picture to see the item.
+      const link = /^https?:\/\//i.test(String(o.link || "").trim()) ? String(o.link).trim() : ""
+      return { id: o.id, letter: o.letter || "", name: o.name || "", details: o.details || "", photo: o.photo || "", bg: o.bg || "", link, upgrade: over }
     }),
   }))
 }
