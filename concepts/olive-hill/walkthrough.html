@@ -24,7 +24,8 @@ button.on{background:#C9A961;color:#141413}
 <div id="walk"><button id="fw" aria-label="Walk forward">&#8593;</button><button id="bk" aria-label="Walk back">&#8595;</button></div>
 <div id="bar">
 <button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Inside shower</button><button data-v="vanity">Vanity</button>
-<button id="opt" class="on">Option 1: 42×60 knee wall</button>
+<button id="opt" class="on">Shower option 1</button>
+<button id="paint">Walls: warm linen</button>
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
 <script type="module">
@@ -48,12 +49,12 @@ function tex(url,size){ const t=loader.load(url); t.colorSpace=THREE.SRGBColorSp
 const TX={floor:tex('tex-floor.jpg',96), tile:tex('tex-wall.jpg',72), wood:tex('tex-wood.jpg',[20,40]), quartz:tex('tex-quartz.jpg',48)};
 function tmat(k,rough,extra={}){ const m=new THREE.MeshStandardMaterial({map:TX[k].t,roughness:rough,...extra}); m.userData.size=TX[k].size; m.name=k; return m; }
 const M={
-  paint:new THREE.MeshStandardMaterial({color:'#ece5d8',roughness:0.92}),
+  paint:new THREE.MeshStandardMaterial({color:'#dfd3be',roughness:0.92}),
   ceiling:new THREE.MeshStandardMaterial({color:'#f4f1ea',roughness:0.95,emissive:'#4a4740',side:THREE.DoubleSide}),
   trim:new THREE.MeshStandardMaterial({color:'#f6f4ee',roughness:0.55}),
   floor:tmat('floor',0.6), tile:tmat('tile',0.45), wood:tmat('wood',0.5), quartz:tmat('quartz',0.15),
-  metal:new THREE.MeshStandardMaterial({color:'#c8c5be',metalness:0.9,roughness:0.32}),
-  bronze:new THREE.MeshStandardMaterial({color:'#d4b482',metalness:0.85,roughness:0.32}),
+  metal:new THREE.MeshStandardMaterial({color:'#d6b270',metalness:0.85,roughness:0.38}),
+  bronze:new THREE.MeshStandardMaterial({color:'#d6b270',metalness:0.85,roughness:0.38}),
   sink:new THREE.MeshStandardMaterial({color:'#fbfaf7',roughness:0.15,side:THREE.DoubleSide}),
   glass:new THREE.MeshPhysicalMaterial({color:'#e8f2f2',roughness:0.03,metalness:0,transparent:true,opacity:0.16,side:THREE.DoubleSide}),
   glassEdge:new THREE.MeshStandardMaterial({color:'#bfd6d4',transparent:true,opacity:0.55}),
@@ -110,7 +111,7 @@ box(W-0.8,W,WS+1.2,WHd,WZ0-2.5,WZ0,M.trim,false); box(W-0.8,W,WS+1.2,WHd,WZ1,WZ1
 box(0,23.5,0,5,0,0.6,M.trim,false); box(58.5,W,0,5,0,0.6,M.trim,false); box(W-0.6,W,0,5,0,66,M.trim,false);
 box(TE,TE+0.6,0,5,TS+4.5,85.5,M.trim,false); box(TE,TE+0.6,0,5,118.5,D,M.trim,false); box(TE,61.5,0,5,D-0.6,D,M.trim,false);
 
-// ---------- wall-to-wall vanity (79"), KraftMaid Keagan in Brown Sugar ----------
+// ---------- wall-to-wall stained vanity (79") ----------
 const VX=21, G=0.125;
 box(0,VX-3,0,4,0,79,M.dark,false);
 box(0,VX,4,28,0,79,M.wood); box(0,VX+0.75,4,34.5,0,1.5,M.wood); box(0,VX+0.75,4,34.5,77.5,79,M.wood);
@@ -183,14 +184,14 @@ TARGET=optB;
   const edge=M.glassEdge;
   box(CX0,W,0,0.35,CY0,CY1,acryl,false); box(CX0,CX0+3,0,3,CY0,CY1,acryl);
   box(CX0,W,0,42,CY0-4.5,CY0,M.tile); box(CX0-0.5,W,42,43,CY0-5,CY0+0.5,M.quartz);
-  box(CX0+0.5,W-0.3,43,78,CY0-2.45,CY0-2.05,gC,false); box(CX0+0.5,W-0.3,77.6,78,CY0-2.55,CY0-1.95,edge,false); box(CX0+0.3,CX0+0.6,43,78,CY0-2.55,CY0-1.95,edge,false);
+  box(CX0+1.3,W-0.3,43,78,CY0-2.45,CY0-2.05,gC,false); box(CX0+1.3,W-0.3,77.6,78,CY0-2.55,CY0-1.95,edge,false);
   for(const xx of [CX0+6,W-8]) for(const y of [48,72]) box(xx,xx+2,y,y+1.4,CY0-2.85,CY0-1.65,M.metal,false);
   box(CX0,W,0,WH,CY1,D,M.paint); box(CX0-0.6,CX0,0,5,CY1,D,M.trim,false);
   // fixed panel by the knee wall + hinged door facing the toilet room
-  box(CX0+1.3,CX0+1.7,3,78,CY0+0.5,CY0+17.5,gC,false); box(CX0+1.2,CX0+1.8,77.6,78,CY0+0.5,CY0+17.5,edge,false);
-  box(CX0+1.3,CX0+1.7,3.25,78,CY0+18,CY1-0.5,gC,false); box(CX0+1.2,CX0+1.8,77.6,78,CY0+18,CY1-0.5,edge,false); box(CX0+1.2,CX0+1.8,3.25,78,CY0+18,CY0+18.4,edge,false);
+  box(CX0+1.3,CX0+1.7,3,78,CY0-2.45,CY0+13.5,gC,false); box(CX0+1.2,CX0+1.8,77.6,78,CY0-2.45,CY0+13.5,edge,false); box(CX0+1.0,CX0+2.0,60,62,CY0-2.8,CY0-1.7,M.metal,false);
+  box(CX0+1.3,CX0+1.7,3.25,78,CY0+14,CY1-0.5,gC,false); box(CX0+1.2,CX0+1.8,77.6,78,CY0+14,CY1-0.5,edge,false); box(CX0+1.2,CX0+1.8,3.25,78,CY0+14,CY0+14.4,edge,false);
   for(const y of [14,66]) box(CX0+0.9,CX0+2.1,y,y+3,CY1-2.5,CY1,M.metal,false);
-  for(const sg of [-1,1]) cyl(0.4,0.4,10,M.metal,CX0+1.5+sg*1.4,42,CY0+21);
+  for(const sg of [-1,1]) cyl(0.4,0.4,10,M.metal,CX0+1.5+sg*1.4,42,CY0+17);
   // tile on the window wall and back wall, niche on the window wall
   box(W-0.3,W,0,85,CY0,76,M.tile); box(W-0.3,W,0,85,100,CY1,M.tile); box(W-0.3,W,0,48,76,100,M.tile); box(W-0.3,W,60,85,76,100,M.tile);
   box(W+3,W+3.3,48,60,76,100,M.tile); box(W,W+3,47.6,48,76,100,M.quartz); box(W,W+3,60,60.3,76,100,M.tile);
@@ -239,7 +240,8 @@ function clampPos(p){ p.x=Math.max(p.z>80?24:25,Math.min(98,p.x)); p.z=Math.max(
 function go(n){ const [p,l]=VIEWS[n]; target={pos:new THREE.Vector3(...p),view:l}; }
 pos.set(...VIEWS.entry[0]); lookAt(VIEWS.entry[0],VIEWS.entry[1]);
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
-let OPT=1; const optBtn=document.getElementById('opt'); optBtn.addEventListener('click',()=>{ OPT=OPT===1?2:1; optA.visible=OPT===1; optB.visible=OPT===2; optBtn.textContent=OPT===1?'Option 1: 42×60 knee wall':'Option 2: enlarged stall'; });
+let OPT=1; const optBtn=document.getElementById('opt'); optBtn.addEventListener('click',()=>{ OPT=OPT===1?2:1; optA.visible=OPT===1; optB.visible=OPT===2; optBtn.textContent=OPT===1?'Shower option 1':'Shower option 2'; });
+let SAGE=false; const paintBtn=document.getElementById('paint'); paintBtn.addEventListener('click',()=>{ SAGE=!SAGE; M.paint.color.set(SAGE?'#aeae8e':'#dfd3be'); paintBtn.textContent=SAGE?'Walls: soft sage':'Walls: warm linen'; });
 const styleBtn=document.getElementById('style'); styleBtn.addEventListener('click',()=>{ const o=!styled.visible; styled.visible=o; styleBtn.textContent=o?'Styling on':'Styling off'; styleBtn.classList.toggle('on',o); styleBtn.setAttribute('aria-pressed',o); });
 let drag=null; const el=renderer.domElement; const ray=new THREE.Raycaster();
 el.addEventListener('pointerdown',e=>{ drag={x:e.clientX,y:e.clientY,moved:0}; el.setPointerCapture(e.pointerId); });
