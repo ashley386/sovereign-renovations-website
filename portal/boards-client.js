@@ -1,16 +1,16 @@
 /* Client selections page: builds the boards from sr-portal-boards (synced by auth.js).
    Clients receive only boards that were shared with them, already stripped of costs; each option carries its upgrade amount.
-   When an admin opens this page ("Preview as Janet"), drafts show too, marked as hidden from the client. */
+   When an admin opens this page ("Preview as client"), drafts show too, marked as hidden from the client. */
 (function () {
   var main = document.querySelector('.pt-sel-main'); if (!main) return;
-  var MARKUP = 1.25, MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var boards = []; try { boards = JSON.parse(localStorage.getItem('sr-portal-boards')) || []; } catch (e) {}
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
   function nice(iso) { var p = (iso || '').split('-'); return p.length === 3 ? MON[+p[1] - 1] + ' ' + (+p[2]) : ''; }
   function upgrade(b, o) {
     if (typeof o.upgrade === 'number') return o.upgrade;                       // client copy from the server
-    var l = Number(b.limit) || 0, price = (Number(o.cost) || 0) * MARKUP * (Number(o.qty) || 1);   // admin preview
+    var l = Number(b.limit) || 0, price = (Number(o.cost) || 0) * (Number(o.qty) || 1);   // admin preview: cost vs allowance, no markup
     return l > 0 ? Math.max(0, Math.round(price - l)) : 0;
   }
   var show = boards.filter(function (b) { return b.status === undefined || b.status === 'sent' || b.status === 'draft'; });
@@ -22,7 +22,7 @@
   function board(b) {
     var opts = b.options || [], draft = b.status === 'draft', locked = !!b.locked || (adminLock(b));
     return '<section class="pt-card pt-sel-board' + (draft ? ' soon' : '') + (locked ? ' locked' : '') + '" id="' + esc(b.id) + '" data-sec="board-' + esc(b.id) + '"' + (locked ? ' data-locked="1"' : '') + '>' +
-      '<div class="pt-card-head"><div><span class="sr-label">' + esc(b.group || 'Selection') + (draft ? ' &middot; draft, Janet can&rsquo;t see this yet' : '') + '</span><h2>' + esc(b.name) + '</h2></div>' +
+      '<div class="pt-card-head"><div><span class="sr-label">' + esc(b.group || 'Selection') + (draft ? ' &middot; draft, client can&rsquo;t see this yet' : '') + '</span><h2>' + esc(b.name) + '</h2></div>' +
       '<span class="pt-count">' + (b.due ? 'Choose by ' + esc(nice(b.due)) : opts.length + ' option' + (opts.length === 1 ? '' : 's')) + '</span></div>' +
       (b.note || (b.range && (b.showRange || b.showRange === undefined)) ? '<p class="pt-board-note">' + esc(b.note) + (b.range && (b.showRange || b.showRange === undefined) ? ' <b>Your estimate range: ' + esc(b.range) + '</b>' : '') + '</p>' : '') +
       '<div class="pt-options n' + Math.min(Math.max(opts.length, 1), 3) + '">' + opts.map(function (o) {
@@ -30,11 +30,11 @@
         return '<label class="pt-option"><input type="radio" name="' + esc(b.id) + '" value="' + esc(o.id) + '">' +
           '<div class="pt-opt-img" style="background:' + esc(img) + '"></div>' +
           '<div class="pt-opt-body"><span class="pt-opt-letter">Option ' + esc(o.letter) + '</span><h4>' + esc(o.name) + '</h4>' + (o.details ? '<p>' + esc(o.details) + '</p>' : '') +
-          '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? 'Upgrade +' + money(up) : 'Included in your estimate') + '</span></div></label>';
+          '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? '+' + money(up) + ' over budget' : 'In budget') + '</span></div></label>';
       }).join('') + '</div>' +
       (locked ? '<p class="pt-lock">&#128274; This selection is locked because it&rsquo;s been ordered. If something needs to change, <a href="index.html#message">message us</a>.</p>'
         : '<div class="pt-clear-row"><button type="button" class="pt-clear" data-board="' + esc(b.id) + '" hidden>Clear my choice</button></div>') +
-      (opts.some(function (o) { return upgrade(b, o) > 0; }) ? '<p class="pt-board-fine">Choosing an option saves your selection. Choosing an upgrade approves it as a change order for the amount shown. You can change or clear it until we order.</p>' : '') +
+      (opts.some(function (o) { return upgrade(b, o) > 0; }) ? '<p class="pt-board-fine">Choosing an option saves your selection. Choosing an option that&rsquo;s over budget approves the amount over as a change order. You can change or clear it until we order.</p>' : '') +
       '</section>';
   }
   // On the admin preview, boards don't carry the client's "locked" flag, so work it out the same way the server does.
@@ -60,12 +60,12 @@
     return '<a href="#' + slug(g) + '"' + (i ? '' : ' class="on"') + '>' + esc(g) + ' <b>' + show.filter(function (b) { return (b.group || 'Selections') === g; }).length + '</b></a>';
   }).join('') : '';
 
-  // An admin previewing sees exactly what Janet sees, but can't choose for her.
+  // An admin previewing sees exactly what the client sees, but can't choose for her.
   document.addEventListener('sr-portal-ready', function () {
     var P = window.SRPortal; if (!P || !P.me || P.me.role !== 'admin') return;
     main.querySelectorAll('.pt-option input').forEach(function (i) { i.disabled = true; });
     main.querySelectorAll('.pt-clear').forEach(function (c) { c.remove(); });
-    var n = document.createElement('p'); n.className = 'pt-admin-note'; n.innerHTML = 'You&rsquo;re previewing as Janet. Choices are hers to make, so options can&rsquo;t be picked here.';
+    var n = document.createElement('p'); n.className = 'pt-admin-note'; n.innerHTML = 'You&rsquo;re previewing as the client. Choices are theirs to make, so options can&rsquo;t be picked here.';
     main.insertBefore(n, main.firstChild);
   });
 })();

@@ -1,7 +1,7 @@
 /* Selection board builder (admin). Boards live in sr-portal-boards, which auth.js saves to the portal server.
    Clients only ever receive boards marked "sent", without your costs, vendors or links (the server strips them). */
 (function () {
-  var KEY = 'sr-portal-boards', MARKUP = 1.25;
+  var KEY = 'sr-portal-boards';
   var GROUPS = ['Cabinets', 'Countertops & tile', 'Hardware & plumbing', 'Lighting', 'Bath', 'Paint & finishes', 'Other'];
   var boards = read(), cur = null, saveTimer = null;
   var $ = function (id) { return document.getElementById(id); };
@@ -12,7 +12,7 @@
   function rid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
-  function price(o) { return (Number(o.cost) || 0) * MARKUP * (Number(o.qty) || 1); }
+  function price(o) { return (Number(o.cost) || 0) * (Number(o.qty) || 1); }   // compared straight to the allowance, no markup
   function over(b, o) { var l = Number(b.limit) || 0; return l > 0 ? Math.max(0, Math.round(price(o) - l)) : 0; }
   function letters(b) { (b.options || []).forEach(function (o, i) { o.letter = String.fromCharCode(65 + i); }); }
   function chosen(b) { // the option the client picked (stored by option id; older saves used the position)
@@ -32,7 +32,7 @@
   function status(b) {
     if (b.status !== 'sent') return '<i class="st draft">Draft</i>';
     var o = chosen(b); if (!o) return '<i class="st wait">Waiting</i>';
-    var up = over(b, o); return up ? '<i class="st up">Upgrade +' + money(up) + '</i>' : '<i class="st ok">Chose ' + esc(o.letter) + '</i>';
+    var up = over(b, o); return up ? '<i class="st up">+' + money(up) + ' over</i>' : '<i class="st ok">Chose ' + esc(o.letter) + '</i>';
   }
   function side() {
     var html = '', total = 0;
@@ -58,7 +58,7 @@
   function isLocked(b) { return b.locked === true || (b.locked !== false && ordered(b)); }
   function lockHTML(b) {
     if (b.status !== 'sent') return '';
-    var on = isLocked(b), why = b.locked === true ? 'You locked it.' : b.locked === false ? 'You unlocked it, so Janet can change her choice even though it&rsquo;s ordered.' : ordered(b) ? 'Locked automatically because it&rsquo;s been ordered.' : 'Janet can change or clear her choice until it&rsquo;s ordered.';
+    var on = isLocked(b), why = b.locked === true ? 'You locked it.' : b.locked === false ? 'You unlocked it, so the client can change their choice even though it&rsquo;s ordered.' : ordered(b) ? 'Locked automatically because it&rsquo;s been ordered.' : 'The client can change or clear their choice until it&rsquo;s ordered.';
     return '<div class="ab-lock ' + (on ? 'on' : '') + '"><label class="ab-lock-t"><span class="ad-switch"><input type="checkbox" id="ab-lock"' + (on ? ' checked' : '') + '><span></span></span><b>' + (on ? '&#128274; Locked' : 'Unlocked') + '</b></label><span>' + why + '</span></div>';
   }
   function editor() {
@@ -67,25 +67,26 @@
     var b = cur, o = chosen(b), d = choiceDates()[b.id];
     main.innerHTML =
       '<section class="ab-card"><div class="ab-card-head"><h2>' + esc(b.name || 'Untitled board') + '</h2><div class="ab-status">' +
-        (b.status === 'sent' ? (o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Janet chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on Janet</span>') : '<span class="st draft">Draft &middot; Janet can&rsquo;t see this yet</span>') +
+        (b.status === 'sent' ? (o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Client chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on client</span>') : '<span class="st draft">Draft &middot; client can&rsquo;t see this yet</span>') +
       '</div></div>' + lockHTML(b) + '<div class="ab-fields">' +
         '<label>Board name<input type="text" data-f="name" value="' + esc(b.name) + '"></label>' +
         '<label>Category<select data-f="group">' + GROUPS.map(function (g) { return '<option' + (g === b.group ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
         '<label>Due date<input type="date" data-f="due" value="' + esc(b.due) + '"></label>' +
-        '<label>Allowance or estimate limit ($)<input type="number" min="0" data-f="limit" value="' + esc(b.limit) + '"><small>Client price above this shows as an upgrade. Leave blank if it&rsquo;s all included.</small></label>' +
+        '<label>Allowance or estimate limit ($)<input type="number" min="0" data-f="limit" value="' + esc(b.limit) + '"><small>Options that cost more than this show the client how much over budget they are. Leave blank if it&rsquo;s all included.</small></label>' +
         '<label class="wide">Range to show the client (optional)<input type="text" data-f="range" placeholder="e.g. $6,000&ndash;$7,000" value="' + esc(b.range) + '"></label>' +
         '<label class="chk"><input type="checkbox" data-f="showRange"' + (b.showRange ? ' checked' : '') + '> Show this range to the client</label>' +
         '<label class="wide">Note to client<textarea data-f="note">' + esc(b.note) + '</textarea></label>' +
       '</div></section>' +
-      '<section class="ab-card"><div class="ab-card-head"><h2>Options <small>' + (b.options || []).length + ' &middot; client chooses one</small></h2><span class="ab-hint">Your cost &times; ' + MARKUP + ' markup &times; qty = client price, compared to the limit</span></div>' +
+      '<section class="ab-card"><div class="ab-card-head"><h2>Options <small>' + (b.options || []).length + ' &middot; client chooses one</small></h2><span class="ab-hint">Your cost &times; qty, compared to the allowance. The client sees &ldquo;In budget&rdquo; or how much over it is.</span></div>' +
         '<div class="ab-opts" id="ab-opts"></div>' +
-        '<button class="sr-btn ab-add" type="button" id="ab-lib">+ Add from library</button><button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-add">+ Add a new option</button></section>' +
+        '<button class="sr-btn ab-add" type="button" id="ab-lib">+ Add from library</button><button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-add">+ Add a new option</button>' +
+        '<button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-photos">Get photos from links</button><span class="ab-photos-msg" id="ab-photos-msg"></span></section>' +
       '<div class="ab-footer"><span></span><div>' +
         '<button class="sr-btn ghost" type="button" id="ab-del">Delete board</button>' +
-        '<a class="sr-btn ghost" href="selections.html#' + b.id + '">Preview as Janet</a>' +
-        (b.status === 'sent' ? '<button class="sr-btn ghost" type="button" id="ab-unsend">Hide from Janet</button>' : '<button class="sr-btn" type="button" id="ab-send">Show to Janet&hellip;</button>') +
+        '<a class="sr-btn ghost" href="selections.html#' + b.id + '">Preview as client</a>' +
+        (b.status === 'sent' ? '<button class="sr-btn ghost" type="button" id="ab-unsend">Hide from client</button>' : '<button class="sr-btn" type="button" id="ab-send">Show to client&hellip;</button>') +
       '</div></div>' +
-      '<p class="ab-sendnote">&ldquo;Show to Janet&rdquo; makes the board appear in her portal, then shows you the email to her. Nothing is emailed unless you click Send.</p>';
+      '<p class="ab-sendnote">&ldquo;Show to client&rdquo; makes the board appear in their portal, then shows you the email to them. Nothing is emailed unless you click Send.</p>';
     (b.options || []).forEach(optRow);
     var lk = $('ab-lock'); if (lk) lk.onchange = function () {
       var want = lk.checked, auto = ordered(b);
@@ -102,13 +103,23 @@
     });
     $('ab-add').onclick = function () { b.options = b.options || []; var o = { id: rid(), name: '', details: '', vendor: '', link: '', qty: 1, cost: 0 }; b.options.push(o); letters(b); optRow(o); save(); };
     $('ab-lib').onclick = function () { if (window.SRLibrary) SRLibrary.picker(b.name, addFromLib); };
+    $('ab-photos').onclick = function () {
+      var btn = this, msg = $('ab-photos-msg'), rows = [].slice.call(main.querySelectorAll('.ab-opt')).filter(function (r) { return r._o && !r._o.photo && /^https:\/\//.test(r._o.link || ''); });
+      if (!rows.length) { msg.textContent = 'Every option with a link already has a photo.'; return; }
+      btn.disabled = true; var got = 0, i = 0;
+      (function next() {
+        if (i >= rows.length) { btn.disabled = false; msg.textContent = 'Added ' + got + ' of ' + rows.length + ' photos.' + (got < rows.length ? ' Some stores block this; upload those by hand.' : ''); return; }
+        msg.textContent = 'Getting photo ' + (i + 1) + ' of ' + rows.length + '…';
+        rows[i++]._getPhoto().then(function (ok) { if (ok) got++; next(); });
+      })();
+    };
     $('ab-del').onclick = function () {
-      if (!confirm('Delete the "' + (b.name || 'Untitled') + '" board' + (b.status === 'sent' ? '? Janet will no longer see it.' : '?'))) return;
+      if (!confirm('Delete the "' + (b.name || 'Untitled') + '" board' + (b.status === 'sent' ? '? The client will no longer see it.' : '?'))) return;
       boards = boards.filter(function (x) { return x !== b; }); cur = boards[0] || null; save(true); side(); editor();
     };
     var s = $('ab-send'); if (s) s.onclick = function () {
       if (!(b.options || []).length) { alert('Add at least one option first.'); return; }
-      if (!confirm('Show "' + (b.name || 'this board') + '" to Janet in her portal? Next you\'ll see the email to her and decide whether to send it.')) return;
+      if (!confirm('Show "' + (b.name || 'this board') + '" to the client in their portal? Next you\'ll see the email to them and decide whether to send it.')) return;
       b.status = 'sent'; b.sentAt = new Date().toISOString(); save(true); side(); editor();
       if (window.SRNotify) setTimeout(function () { SRNotify.open(SRNotify.templates.board(b)); }, 600);
     };
@@ -120,7 +131,8 @@
     d.className = 'ab-opt' + (pick && pick.id === o.id ? ' chosen' : '');
     var photo = o.photo ? 'center/cover url(' + o.photo + ')' : (o.bg || '#f3efe7');
     d.innerHTML =
-      '<label class="ab-photo" style="background:' + esc(photo) + '"><input type="file" accept="image/*"><span>' + (o.photo || o.bg ? 'Replace photo' : '+ Upload photo') + '</span></label>' +
+      '<div class="ab-photo-col"><label class="ab-photo" style="background:' + esc(photo) + '"><input type="file" accept="image/*"><span>' + (o.photo || o.bg ? 'Replace photo' : '+ Upload photo') + '</span></label>' +
+        '<button type="button" class="ab-fromlink">Get photo from link</button></div>' +
       '<div class="ab-opt-fields">' +
         '<div class="ab-opt-top"><span class="pt-opt-letter">Option ' + esc(o.letter) + (pick && pick.id === o.id ? ' &middot; <b>client&#39;s choice</b>' : '') + '</span><button type="button" class="ab-x" title="Remove option">Remove</button></div>' +
         '<label>Name<input type="text" data-o="name" value="' + esc(o.name) + '"></label>' +
@@ -128,17 +140,30 @@
         '<div class="ab-row3"><label>Vendor<input type="text" data-o="vendor" value="' + esc(o.vendor) + '"></label><label>Link or item #<input type="text" data-o="link" placeholder="https://" value="' + esc(o.link) + '"></label><label>Qty<input type="number" min="1" data-o="qty" value="' + esc(o.qty || 1) + '"></label></div>' +
       '</div>' +
       '<div class="ab-price"><label>Your cost <em>only you see this</em><input type="number" min="0" step="0.01" data-o="cost" value="' + esc(o.cost || 0) + '"></label>' +
-        '<div class="ab-calc"><span>Client price</span><b class="ab-client"></b></div><div class="ab-calc"><span>Client sees</span><span class="ab-tag"></span></div></div>';
+        '<div class="ab-calc"><span>Total cost</span><b class="ab-client"></b></div><div class="ab-calc"><span>Client sees</span><span class="ab-tag"></span></div></div>';
     d._calc = function () {
       d.querySelector('.ab-client').textContent = money(price(o));
       var up = over(b, o), tag = d.querySelector('.ab-tag');
-      tag.className = 'ab-tag pt-budget ' + (up ? 'over' : 'ok'); tag.textContent = up ? 'Upgrade +' + money(up) : (Number(b.limit) ? 'Within allowance' : 'Included');
+      tag.className = 'ab-tag pt-budget ' + (up ? 'over' : 'ok'); tag.textContent = up ? '+' + money(up) + ' over budget' : 'In budget';
     };
     d.querySelectorAll('[data-o]').forEach(function (el) {
       el.addEventListener('input', function () { var k = el.dataset.o; o[k] = el.type === 'number' ? Number(el.value) || 0 : el.value; d._calc(); save(); });
     });
+    // Product photo from the option's link: the portal reads the store page and keeps its own copy of the main photo.
+    d._o = o;
+    d._getPhoto = function () {
+      var lab = d.querySelector('.ab-photo span'), link = (o.link || '').trim();
+      if (!/^https:\/\//.test(link)) { lab.textContent = 'Add a product link first'; return Promise.resolve(false); }
+      lab.textContent = 'Getting photo…';
+      return fetch('/api/portal/libimg/from-link', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: link }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || 'failed'); return j.url; }); })
+        .then(function (url) { o.photo = url; d.querySelector('.ab-photo').style.background = 'center/cover url(' + url + ')'; lab.textContent = 'Replace photo'; save(); return true; })
+        .catch(function () { lab.textContent = o.photo ? 'Replace photo' : 'Store blocked it – upload a photo'; return false; });
+    };
+    d.querySelector('.ab-fromlink').onclick = function () { d._getPhoto(); };
+    d.querySelector('[data-o="link"]').addEventListener('change', function () { if (!o.photo && /^https:\/\//.test(o.link || '')) d._getPhoto(); });
     d.querySelector('.ab-x').onclick = function () {
-      if (pick && pick.id === o.id && !confirm('Janet chose this option. Remove it anyway?')) return;
+      if (pick && pick.id === o.id && !confirm('The client chose this option. Remove it anyway?')) return;
       b.options = b.options.filter(function (x) { return x !== o; }); letters(b); save(); editor(); side();
     };
     d.querySelector('input[type=file]').addEventListener('change', function (e) {
@@ -187,7 +212,7 @@
       var have = boards.map(function (b) { return (b.name || '').toLowerCase(); }), made = 0, first = null;
       L.items.forEach(function (it) { if (have.indexOf(it[0].toLowerCase()) >= 0) return; var b = add(it[0], GROUP_OF[it[1]] || (btn.dataset.checklist === 'bath' ? 'Bath' : 'Other')); made++; first = first || b; });
       if (!made) { alert('You already have a board for everything on the ' + L.title + ' checklist.'); return; }
-      save(true); open(first.id); alert('Added ' + made + ' draft boards from the ' + L.title + ' checklist. Fill in options, then show each one to Janet when it’s ready.');
+      save(true); open(first.id); alert('Added ' + made + ' draft boards from the ' + L.title + ' checklist. Fill in options, then show each one to the client when it’s ready.');
     };
   });
   document.querySelectorAll('[data-quick]').forEach(function (btn) {

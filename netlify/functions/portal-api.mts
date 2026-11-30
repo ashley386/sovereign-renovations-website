@@ -14,7 +14,6 @@ const CLIENT_READ = [...CLIENT_WRITE, "meta", "boards", "contract", "contractSig
 // Sections an admin may overwrite directly. Signatures and messages only change through their own endpoints.
 const ADMIN_WRITE = [...CLIENT_WRITE, "boards", "dates", "visibility", "files", "invoices", "contract", "changeOrders", "info", "todos", "messages", "projectStatus", "library", "libraryPending", "orders", "estimate", "contacts"]
 
-const MARKUP = 1.25
 // Fingerprint of the private key Claude uses to send QuickBooks estimates into a job's Design & Estimate page (the key itself is not stored here;
 // to replace it, generate a new key and put its SHA-256 here)
 const CLAUDE_IMPORT_SHA256 = "25906db6abbe84a9b2fa1a8a35b7d16e2e822fd34f221ccf1f76a2240f0b8f50"
@@ -62,12 +61,50 @@ function boardsForClient(boards: unknown, orders?: any): unknown[] {
     id: b.id, name: b.name || "", group: b.group || "", due: b.due || "", note: b.note || "", locked: locked.has(b.id),
     range: b.showRange ? b.range || "" : "",
     options: (b.options || []).map((o) => {
-      const price = (Number(o.cost) || 0) * MARKUP * (Number(o.qty) || 1)
+      // Item cost x qty compared straight to the allowance (no markup); the client sees "In budget" or the amount over.
+      const price = (Number(o.cost) || 0) * (Number(o.qty) || 1)
       const limit = Number(b.limit) || 0
       const over = limit > 0 ? Math.max(0, Math.round(price - limit)) : 0
       return { id: o.id, letter: o.letter || "", name: o.name || "", details: o.details || "", photo: o.photo || "", bg: o.bg || "", upgrade: over }
     }),
   }))
+}
+
+// Only public https web addresses (no IPs, localhost or internal names) for the photo-from-link reader.
+function safeUrl(s: string): URL | null {
+  let u: URL
+  try { u = new URL(s) } catch { return null }
+  if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return null
+  const h = u.hostname.toLowerCase()
+  if (!h.includes(".") || /^[\d.]+$/.test(h) || h.includes(":") || /(^|\.)(localhost|local|internal|lan)$/.test(h)) return null
+  return u
+}
+// The main product photo on a store's page: og:image, twitter:image, JSON-LD "image", or <link rel="image_src">.
+function findProductImage(html: string): string | null {
+  const meta = (key: string) => {
+    for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+      const tag = m[0], k = /(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag), c = /content\s*=\s*["']([^"']+)["']/i.exec(tag)
+      if (k && c && k[1].toLowerCase() === key) return c[1].trim()
+    }
+    return null
+  }
+  const og = meta("og:image:secure_url") || meta("og:image") || meta("twitter:image") || meta("twitter:image:src")
+  if (og) return og
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const stack: any[] = [JSON.parse(m[1])]
+      while (stack.length) {
+        const n = stack.shift()
+        if (!n || typeof n !== "object") continue
+        if (Array.isArray(n)) { stack.push(...n); continue }
+        const im = n.image
+        if (im) { const v = Array.isArray(im) ? im[0] : im; const s = typeof v === "string" ? v : v && (v.url || v.contentUrl); if (s) return String(s) }
+        if (n["@graph"]) stack.push(n["@graph"])
+      }
+    } catch { /* not JSON */ }
+  }
+  const link = /<link\b[^>]*rel\s*=\s*["']image_src["'][^>]*href\s*=\s*["']([^"']+)["']/i.exec(html)
+  return link ? link[1] : null
 }
 
 // Fingerprint of the contract terms, saved with the signature so any later change is detectable.
@@ -463,6 +500,36 @@ export default async (req: Request, context: Context) => {
     if (!type) return json({ error: "not-an-image" }, 400)
     const fid = rid()
     await files().set(`libimg/${fid}`, buf, { metadata: { type, from: u.href.slice(0, 300), at: new Date().toISOString() } })
+    return json({ ok: true, url: `/api/portal/libimg/${fid}`, type, size: buf.byteLength })
+  }
+
+  // POST /api/portal/libimg/from-link {url} (admin) -> read a product page, find its main photo
+  // (og:image, twitter:image, JSON-LD "image" or image_src), keep our own copy, return {url}
+  if (parts[0] === "libimg" && parts[1] === "from-link" && req.method === "POST") {
+    if (me.role !== "admin") return json({ error: "forbidden" }, 403)
+    const { url } = await req.json().catch(() => ({})) as { url?: string }
+    const page = safeUrl(String(url || ""))
+    if (!page) return json({ error: "bad-url" }, 400)
+    const UA = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36", Accept: "text/html,application/xhtml+xml,image/*;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9" }
+    let img: URL | null = null
+    const direct = await fetch(page.href, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(12000) }).catch(() => null)
+    if (!direct || !direct.ok) return json({ error: "page-blocked", status: direct ? direct.status : 0 }, 502)
+    if ((direct.headers.get("content-type") || "").startsWith("image/")) img = page
+    else {
+      const html = (await direct.text()).slice(0, 2_000_000)
+      const found = findProductImage(html)
+      if (found) { try { img = safeUrl(new URL(found.replace(/&amp;/g, "&"), direct.url || page.href).href) } catch { img = null } }
+    }
+    if (!img) return json({ error: "no-photo-on-page" }, 404)
+    const r = await fetch(img.href, { headers: { ...UA, Referer: page.href }, signal: AbortSignal.timeout(12000) }).catch(() => null)
+    if (!r || !r.ok) return json({ error: "photo-blocked", status: r ? r.status : 0 }, 502)
+    const buf = await r.arrayBuffer()
+    if (!buf.byteLength || buf.byteLength > MAX_FILE) return json({ error: "size", size: buf.byteLength }, 400)
+    const b = new Uint8Array(buf.slice(0, 12))
+    const type = b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0x47 && b[1] === 0x49 ? "image/gif" : b[8] === 0x57 && b[9] === 0x45 ? "image/webp" : ""
+    if (!type) return json({ error: "not-an-image" }, 400)
+    const fid = rid()
+    await files().set(`libimg/${fid}`, buf, { metadata: { type, from: page.href.slice(0, 300), at: new Date().toISOString() } })
     return json({ ok: true, url: `/api/portal/libimg/${fid}`, type, size: buf.byteLength })
   }
 

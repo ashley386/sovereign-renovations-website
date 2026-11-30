@@ -227,7 +227,7 @@
     document.getElementById('lb-addto-name').textContent = cur.name;
     var guess = { 'Countertops': 'Countertops', 'Tile': 'Backsplash tile', 'Cabinet hardware': 'Cabinet pulls', 'Sinks': 'Kitchen sink', 'Kitchen faucets': 'Kitchen faucet', 'Cabinets': 'Main cabinets & uppers' }[cur.cat];
     if (guess) document.getElementById('lb-board').value = guess;
-    document.getElementById('lb-addto-price').innerHTML = cur.cost ? 'Your cost ' + money(cur.cost) + ' &rarr; client price ' + money(Math.round(cur.cost * 125) / 100) + '. The board works out whether it&rsquo;s within the allowance or an upgrade.' : 'No cost saved yet. Add the job&rsquo;s cost on the board (quantity and size vary by job).';
+    document.getElementById('lb-addto-price').innerHTML = cur.cost ? 'Your cost ' + money(cur.cost) + '. The board compares it to the allowance and shows the client &ldquo;In budget&rdquo; or how much over it is.' : 'No cost saved yet. Add the job&rsquo;s cost on the board (quantity and size vary by job).';
     document.getElementById('lb-addto-done').hidden = true; addto.hidden = false;
   });
   document.getElementById('lb-addto-go').onclick = function () {
