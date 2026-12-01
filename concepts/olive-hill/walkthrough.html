@@ -207,7 +207,7 @@ TARGET=scene;
 // ---------- styling ----------
 TARGET=styled;
 // accent wallpaper on the vanity wall, above the backsplash up into the vault; Wallpaper button cycles linen cross / cream marble / off
-const WPAPERS=[{name:'linen cross',map:'tex-cross.jpg',rep:10,metal:0,rough:0.85},{name:'cream marble',map:'tex-marmo.jpg',metalMap:'tex-marmo-metal.jpg',rep:30,metal:0.55,rough:0.5}];
+const WPAPERS=[{name:'linen cross',map:'tex-cross.jpg?v=2',rep:12,metal:0,rough:0.85},{name:'cream marble',map:'tex-marmo.jpg',metalMap:'tex-marmo-metal.jpg',rep:30,metal:0.55,rough:0.5}];
 const wpMats=WPAPERS.map(w=>{ const t=loader.load(w.map); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; t.repeat.set(1/w.rep,1/w.rep);
   const o={map:t,metalness:w.metal,roughness:w.rough,side:THREE.DoubleSide};
   if(w.metalMap){ const mm=loader.load(w.metalMap); mm.wrapS=mm.wrapT=THREE.RepeatWrapping; mm.repeat.set(1/w.rep,1/w.rep); o.metalnessMap=mm; }
