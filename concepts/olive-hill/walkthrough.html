@@ -161,16 +161,20 @@ TARGET=optA;
 const SX=61, SZ=60, KW=5;
 var acryl=new THREE.MeshStandardMaterial({color:'#f4f2ec',roughness:0.18});
 box(SX,W,0,0.35,SZ,D,acryl,false); box(SX+KW,W,0,2.75,SZ,SZ+3,acryl);
-box(SX,SX+KW,0,42,SZ,D,M.tile); box(SX-0.5,SX+KW+0.5,42,43,SZ-0.5,D,M.quartz);
+// knee wall with a 24x12 niche on the shower side
+{ const NB=SX+KW-3.5, NZ0=78, NZ1=102, NY0=24, NY1=36;
+  box(SX,NB,0,42,SZ,D,M.tile); box(NB,SX+KW,0,NY0,SZ,D,M.tile); box(NB,SX+KW,NY1,42,SZ,D,M.tile);
+  box(NB,SX+KW,NY0,NY1,SZ,NZ0,M.tile); box(NB,SX+KW,NY0,NY1,NZ1,D,M.tile);
+  box(NB,SX+KW+0.4,NY0-0.4,NY0,NZ0,NZ1,M.quartz); }
+box(SX-0.5,SX+KW+0.5,42,43,SZ-0.5,D,M.quartz);
 var glass=function(x1,x2,y1,y2,z1,z2){ box(x1,x2,y1,y2,z1,z2,M.glass,false); };
 glass(SX+2.3,SX+2.7,43,78,SZ+3,D-0.3); box(SX+2.2,SX+2.8,77.75,78,SZ+3,D-0.3,M.glassEdge,false);
 glass(91,W-0.3,2.75,78,SZ+1.3,SZ+1.7); box(91,W-0.3,77.75,78,SZ+1.2,SZ+1.8,M.glassEdge,false);
 for(const y of [48,72]) box(SX+1.9,SX+3.1,y,y+1.4,SZ+6,SZ+8,M.metal,false);
 box(W-1.2,W,40,41.5,SZ+0.9,SZ+2.1,M.metal,false);
-// tiled walls to 85", niche on the window-side wall
+// tiled walls to 85"
 box(SX+KW,W,0,85,D-0.3,D,M.tile);
-box(W-0.3,W,0,85,SZ+3,86,M.tile); box(W-0.3,W,0,85,110,D,M.tile); box(W-0.3,W,0,48,86,110,M.tile); box(W-0.3,W,60,85,86,110,M.tile);
-box(W+3,W+3.3,48,60,86,110,M.tile); box(W,W+3,47.6,48,86,110,M.quartz); box(W,W+3,60,60.3,86,110,M.tile); box(W,W+3,48,60,85.7,86,M.tile); box(W,W+3,48,60,110,110.3,M.tile);
+box(W-0.3,W,0,85,SZ+3,D,M.tile);
 // valve + shower head on the far wall
 cyl(3.6,3.6,0.5,M.metal,84.5,44,D-0.55,Math.PI/2); cyl(0.45,0.45,3,M.metal,84.5,44,D-2.3,Math.PI/2);
 cyl(1.2,1.2,0.4,M.metal,84.5,80,D-0.5,Math.PI/2); cyl(0.4,0.4,6,M.metal,84.5,79.5,D-3.3,Math.PI/2.3);
@@ -185,7 +189,10 @@ TARGET=optB;
   const gC=new THREE.MeshPhysicalMaterial({color:'#dcebea',roughness:0.02,transparent:true,opacity:0.28,side:THREE.DoubleSide,envMapIntensity:1.5});
   const edge=M.glassEdge;
   box(CX0,W,0,0.35,CY0,CY1,acryl,false); box(CX0,CX0+3,0,3,CY0,CY1,acryl);
-  box(CX0,W,0,42,CY0-4.5,CY0,M.tile); box(CX0-0.5,W,42,43,CY0-5,CY0+0.5,M.quartz);
+  { const NB=CY0-3.5, NX0=69, NX1=93, NY0=24, NY1=36;
+    box(CX0,W,0,42,CY0-4.5,NB,M.tile); box(CX0,W,0,NY0,NB,CY0,M.tile); box(CX0,W,NY1,42,NB,CY0,M.tile);
+    box(CX0,NX0,NY0,NY1,NB,CY0,M.tile); box(NX1,W,NY0,NY1,NB,CY0,M.tile);
+    box(NX0,NX1,NY0-0.4,NY0,NB,CY0+0.4,M.quartz); } box(CX0-0.5,W,42,43,CY0-5,CY0+0.5,M.quartz);
   box(CX0+1.3,W-0.3,43,78,CY0-2.45,CY0-2.05,gC,false); box(CX0+1.3,W-0.3,77.6,78,CY0-2.55,CY0-1.95,edge,false);
   for(const xx of [CX0+6,W-8]) for(const y of [48,72]) box(xx,xx+2,y,y+1.4,CY0-2.85,CY0-1.65,M.metal,false);
   box(CX0,W,0,WH,CY1,D,M.paint); box(CX0-0.6,CX0,0,5,CY1,D,M.trim,false);
@@ -194,9 +201,8 @@ TARGET=optB;
   box(CX0+1.3,CX0+1.7,3.25,78,CY0+14,CY1-0.5,gC,false); box(CX0+1.2,CX0+1.8,77.6,78,CY0+14,CY1-0.5,edge,false); box(CX0+1.2,CX0+1.8,3.25,78,CY0+14,CY0+14.4,edge,false);
   for(const y of [14,66]) box(CX0+0.9,CX0+2.1,y,y+3,CY1-2.5,CY1,M.metal,false);
   for(const sg of [-1,1]) cyl(0.4,0.4,10,M.metal,CX0+1.5+sg*1.4,42,CY0+17);
-  // tile on the window wall and back wall, niche on the window wall
-  box(W-0.3,W,0,85,CY0,76,M.tile); box(W-0.3,W,0,85,100,CY1,M.tile); box(W-0.3,W,0,48,76,100,M.tile); box(W-0.3,W,60,85,76,100,M.tile);
-  box(W+3,W+3.3,48,60,76,100,M.tile); box(W,W+3,47.6,48,76,100,M.quartz); box(W,W+3,60,60.3,76,100,M.tile);
+  // tile on the window wall and back wall
+  box(W-0.3,W,0,85,CY0,CY1,M.tile);
   box(CX0,W,0,85,CY1-0.3,CY1,M.tile);
   cyl(3.6,3.6,0.5,M.metal,82,44,CY1-0.55,Math.PI/2); cyl(0.45,0.45,3,M.metal,82,44,CY1-2.3,Math.PI/2);
   cyl(1.2,1.2,0.4,M.metal,82,80,CY1-0.5,Math.PI/2); cyl(0.4,0.4,6,M.metal,82,79.5,CY1-3.3,Math.PI/2.3); cyl(2.6,1.2,1.2,M.metal,82,78.6,CY1-6.6,Math.PI/2-0.45);
