@@ -26,7 +26,7 @@ button.on{background:#C9A961;color:#141413}
 <button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Inside shower</button><button data-v="vanity">Vanity</button>
 <button id="opt" class="on">Shower option 1</button>
 <button id="paint">Walls: warm linen</button>
-<button id="style" class="on" aria-pressed="true">Styling on</button>
+<button id="style" class="on" aria-pressed="true">Styling + wallpaper on</button>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -204,6 +204,13 @@ TARGET=scene;
 
 // ---------- styling ----------
 TARGET=styled;
+// accent wallpaper on the vanity wall: cream metallic marble (Galerie Stratum Marmo look), above the backsplash up into the vault
+{ const R=30, mt=loader.load('tex-marmo.jpg'), mm=loader.load('tex-marmo-metal.jpg'); mt.colorSpace=THREE.SRGBColorSpace;
+  for(const t of [mt,mm]){ t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; }
+  const wp=new THREE.MeshStandardMaterial({map:mt,metalnessMap:mm,metalness:0.55,roughness:0.5,side:THREE.DoubleSide});
+  const sh=new THREE.Shape(); const Y0=39.75, zs=[0,RZ0,RZ1,79]; sh.moveTo(0,Y0); for(const z of zs) sh.lineTo(z,ceilH(z)); sh.lineTo(79,Y0); sh.lineTo(0,Y0);
+  const g=new THREE.ShapeGeometry(sh); const P=g.attributes.position, U=g.attributes.uv; for(let i=0;i<P.count;i++) U.setXY(i,P.getX(i)/R,P.getY(i)/R);
+  const m=new THREE.Mesh(g,wp); m.rotation.y=-Math.PI/2; m.position.set(0.05,0,0); m.receiveShadow=true; styled.add(m); }
 { const cloth=new THREE.MeshStandardMaterial({color:'#efe8dc',roughness:0.95}), cloth2=new THREE.MeshStandardMaterial({color:'#d9cfbf',roughness:0.95});
   box(25,46,0,0.4,8,70,cloth2,false);                 // bath mat at the vanity
   // (towel removed)
@@ -242,7 +249,7 @@ pos.set(...VIEWS.entry[0]); lookAt(VIEWS.entry[0],VIEWS.entry[1]);
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
 let OPT=1; const optBtn=document.getElementById('opt'); optBtn.addEventListener('click',()=>{ OPT=OPT===1?2:1; optA.visible=OPT===1; optB.visible=OPT===2; optBtn.textContent=OPT===1?'Shower option 1':'Shower option 2'; });
 let SAGE=false; const paintBtn=document.getElementById('paint'); paintBtn.addEventListener('click',()=>{ SAGE=!SAGE; M.paint.color.set(SAGE?'#aeae8e':'#dfd3be'); paintBtn.textContent=SAGE?'Walls: soft sage':'Walls: warm linen'; });
-const styleBtn=document.getElementById('style'); styleBtn.addEventListener('click',()=>{ const o=!styled.visible; styled.visible=o; styleBtn.textContent=o?'Styling on':'Styling off'; styleBtn.classList.toggle('on',o); styleBtn.setAttribute('aria-pressed',o); });
+const styleBtn=document.getElementById('style'); styleBtn.addEventListener('click',()=>{ const o=!styled.visible; styled.visible=o; styleBtn.textContent=o?'Styling + wallpaper on':'Styling + wallpaper off'; styleBtn.classList.toggle('on',o); styleBtn.setAttribute('aria-pressed',o); });
 let drag=null; const el=renderer.domElement; const ray=new THREE.Raycaster();
 el.addEventListener('pointerdown',e=>{ drag={x:e.clientX,y:e.clientY,moved:0}; el.setPointerCapture(e.pointerId); });
 el.addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.moved+=Math.abs(dx)+Math.abs(dy);
