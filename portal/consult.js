@@ -5,6 +5,9 @@
    Stage 1 only: it collects what the ballpark needs, with no pricing. */
 import { renew } from './renew.js';
 
+// The same page runs two forms: the consult (ballpark) and the site survey (estimate, after the design deposit).
+const KIND = document.body.dataset.kind === 'survey' ? 'survey' : 'consult';
+
 // ---------- What the form asks ----------
 // [key, label, type, options]   type: one = pick one, many = pick any, text, num, long
 const ROOMS = ['Kitchen', 'Primary bath', 'Hall bath', 'Powder room'];
@@ -75,6 +78,95 @@ const SECTIONS = [
     ['next', 'Where it stands', 'one', ['Owe them a ballpark', 'Thinking it over', 'Not a fit']],
     ['follow', 'Anything to follow up on', 'long'] ] }
 ];
+// Site survey (Stage 2): exact quantities for the detailed estimate. Built from Ashley's Site Survey Checklist.
+const SURVEY_SECTIONS = [
+  { id: 'measure', title: 'Measurements & scan', rooms: 'all', fields: [
+    ['scan', 'Polycam scan', 'one', ['Done', 'Not done']],
+    ['size', 'Room dimensions', 'text', 'e.g. 11\'4" x 9\'8"'],
+    ['ceiling', 'Ceiling height', 'text', 'e.g. 8\' or 9\''],
+    ['windows', 'Windows (size, height off the floor)', 'long'],
+    ['doors', 'Doorways (width, swing)', 'long'],
+    ['soffits', 'Soffits, bulkheads or beams', 'one', ['None', 'Yes, can come out', 'Yes, must stay', 'Not sure']] ] },
+  { id: 'demo', title: 'Demo & conditions', rooms: 'all', fields: [
+    ['remove', 'Coming out', 'many', ['Cabinets', 'Countertops', 'Backsplash', 'Vanity', 'Tub', 'Shower', 'Toilet', 'Tile floor', 'Other flooring', 'Drywall', 'Soffits']],
+    ['haul', 'Disposal', 'one', ['Dumpster', 'Truck haul-off', 'Not sure']],
+    ['subfloor', 'Subfloor', 'one', ['Solid', 'Soft spots', 'Needs replacing', 'Can’t tell yet']],
+    ['found', 'Found', 'many', ['Water damage', 'Mold', 'Rot', 'Pest damage', 'Floor out of level', 'Walls out of plumb', 'Nothing found']],
+    ['drywall', 'Drywall repair', 'one', ['Patches only', 'Some walls', 'Whole room']] ] },
+  { id: 'plumb', title: 'Plumbing', rooms: 'all', fields: [
+    ['shutoffs', 'Shutoff valves', 'one', ['Work', 'Need replacing', 'Couldn’t find']],
+    ['supply', 'Supply lines', 'one', ['PEX', 'Copper', 'CPVC', 'Polybutylene', 'Galvanized', 'Not sure']],
+    ['drain', 'Drains', 'one', ['PVC', 'Cast iron', 'Galvanized', 'Mixed', 'Not sure']],
+    ['access', 'Access from below', 'one', ['Crawl space', 'Basement', 'Slab, cut needed', 'Finished ceiling below']],
+    ['heater', 'Water heater', 'one', ['Tank', 'Tankless', 'Not checked']],
+    ['heaterAge', 'Water heater age / size', 'text'],
+    ['moving', 'What plumbing moves', 'long'] ] },
+  { id: 'elec', title: 'Electrical & vents', rooms: 'all', fields: [
+    ['outlets', 'Number of outlets', 'num'],
+    ['gfi', 'Number of GFI outlets', 'num'],
+    ['switches', 'Number of switches', 'num'],
+    ['lights', 'Light fixtures (how many, what kind)', 'text'],
+    ['vents', 'HVAC vents (how many, where)', 'text'],
+    ['exhaust', 'Exhaust vents to', 'one', ['Outside', 'Attic, needs fixing', 'No exhaust', 'Not checked']],
+    ['panel', 'Panel', 'one', ['Room to spare', 'Full or close', 'Needs upgrade', 'Not checked']],
+    ['panelWhere', 'Panel location', 'text'],
+    ['wiring', 'Wiring', 'one', ['Modern', 'Older but OK', 'Aluminum', 'Knob & tube', 'Not sure']] ] },
+  { id: 'shower', title: 'Shower & tub', rooms: 'bath', notFor: ['Powder room'], fields: [
+    ['size', 'Shower size', 'text', 'e.g. 60 x 36'],
+    ['base', 'Shower base', 'one', ['Acrylic pan', 'Tiled pan (Kerdi)', 'Curbless', 'Tub', 'No shower']],
+    ['wallSf', 'Shower wall tile sq ft', 'num'],
+    ['tubSf', 'Tub surround tile sq ft', 'num'],
+    ['niches', 'Number of niches', 'num'],
+    ['bench', 'Bench', 'one', ['Yes', 'No']],
+    ['valve', 'Shower valve', 'one', ['Stays', 'Moves', 'No shower']],
+    ['glass', 'Glass measurements', 'text'] ] },
+  { id: 'btile', title: 'Floor & accent tile', rooms: 'bath', fields: [
+    ['floorSf', 'Floor tile sq ft', 'num'],
+    ['accentSf', 'Accent wall / backsplash tile sq ft', 'num'],
+    ['heated', 'Heated floor', 'one', ['Yes', 'No']] ] },
+  { id: 'bfix', title: 'Vanity & fixtures', rooms: 'bath', fields: [
+    ['vanity', 'Vanity space (width x depth)', 'text'],
+    ['toilet', 'Toilet rough-in', 'one', ['12"', '10"', '14"', 'Not checked']],
+    ['mirror', 'Mirror / medicine cabinet size', 'text'],
+    ['accessories', 'Accessories', 'many', ['Towel bars', 'Towel ring', 'TP holder', 'Robe hooks', 'Grab bars']] ] },
+  { id: 'kcab', title: 'Cabinet layout', rooms: 'kitchen', fields: [
+    ['runs', 'Wall runs (lengths)', 'long'],
+    ['boxes', 'Number of cabinet boxes', 'num'],
+    ['uppers', 'Upper height', 'one', ['30"', '36"', '42"', 'To the ceiling']],
+    ['island', 'Island size', 'text'],
+    ['trim', 'Cabinet trim', 'many', ['Crown', 'Light rail', 'Toe kick', 'Panels / fillers']] ] },
+  { id: 'ktops', title: 'Countertops & backsplash', rooms: 'kitchen', fields: [
+    ['topSf', 'Countertop sq ft', 'num'],
+    ['edge', 'Edge', 'one', ['Eased', 'Bevel', 'Ogee', 'Mitered', 'Not chosen']],
+    ['cutouts', 'Cutouts', 'many', ['Undermount sink', 'Cooktop', 'Faucet holes', 'Soap dispenser', 'Air switch', 'Pop-up outlet']],
+    ['bsSf', 'Backsplash sq ft', 'num'],
+    ['bsHeight', 'Backsplash height', 'one', ['4" splash', 'Up to the uppers', 'To the ceiling', 'Behind the range only']] ] },
+  { id: 'kappl', title: 'Appliances & hood', rooms: 'kitchen', fields: [
+    ['sizes', 'Appliance sizes (range, fridge, dishwasher, microwave)', 'long'],
+    ['gas', 'Gas line', 'one', ['Existing', 'Needs adding', 'Electric only']],
+    ['hoodVent', 'Hood vents through', 'one', ['Exterior wall', 'Roof', 'Recirculating', 'Existing duct']],
+    ['water', 'Fridge water line', 'one', ['Existing', 'Needs adding', 'Not needed']] ] },
+  { id: 'kfloor', title: 'Flooring', rooms: 'kitchen', fields: [
+    ['floorSf', 'Flooring sq ft', 'num'],
+    ['through', 'Flooring runs into other rooms', 'one', ['Yes', 'No']],
+    ['transitions', 'Transitions', 'text'] ] },
+  { id: 'paint', title: 'Paint & trim', rooms: 'all', fields: [
+    ['paint', 'Paint', 'many', ['Walls', 'Ceiling', 'Trim', 'Doors']],
+    ['trim', 'Trim to replace', 'many', ['Baseboard', 'Door casing', 'Window casing', 'Crown', 'None']],
+    ['doorsNew', 'Doors to replace', 'num'] ] },
+  { id: 'design', title: 'Design talk', rooms: 'all', fields: [
+    ['changes', 'Changes they want from the concept', 'long'],
+    ['explore', 'Ideas to explore', 'long'],
+    ['decided', 'Decisions made today', 'long'] ] },
+  { id: 'logistics', title: 'Subs & logistics', rooms: 'all', fields: [
+    ['subs', 'Send plans to', 'many', ['Trey (tile)', 'Basil (paint)', 'City Mirror (glass)', 'Kate (countertops)', 'Electrician', 'Plumber', 'HVAC']],
+    ['permit', 'Permit', 'one', ['Needed', 'Not needed', 'Check with the county']],
+    ['access', 'Access & parking', 'text'],
+    ['protect', 'Protection', 'many', ['Floor protection', 'Dust walls', 'Pets to secure', 'Furniture to move']],
+    ['schedule', 'Schedule notes (work hours, trips, deadlines)', 'long'],
+    ['follow', 'Follow-ups', 'long'] ] }
+];
+const FORM = KIND === 'survey' ? SURVEY_SECTIONS : SECTIONS;
 const roomGroup = (r) => (r === 'Kitchen' ? 'kitchen' : r ? 'bath' : '');
 const showsFor = (s, room) => (s.rooms === 'all' || s.rooms === roomGroup(room)) && !(s.notFor || []).includes(room);
 
@@ -82,7 +174,7 @@ const showsFor = (s, room) => (s.rooms === 'all' || s.rooms === roomGroup(room))
 let dbp;
 function db() {
   return dbp || (dbp = new Promise((ok, no) => {
-    const r = indexedDB.open('sr-consult', 2);
+    const r = indexedDB.open(KIND === 'survey' ? 'sr-survey' : 'sr-consult', 2);
     r.onupgradeneeded = () => { const d = r.result, have = [...d.objectStoreNames];
       if (!have.includes('visits')) d.createObjectStore('visits', { keyPath: 'id' });
       if (!have.includes('photos')) d.createObjectStore('photos', { keyPath: 'pid' });
@@ -117,11 +209,11 @@ async function api(path, opts = {}, again) {
   if (!r.ok) throw new Error('api ' + r.status);
   return r.json();
 }
-const LEADS_KEY = 'sr-consult-leads';
+const LEADS_KEY = 'sr-' + KIND + '-leads';
 function cachedLeads() { try { return JSON.parse(localStorage.getItem(LEADS_KEY)) || []; } catch (e) { return []; } }
 async function refreshLeads() {
   const j = await api('leads');
-  const keep = (j.leads || []).filter((l) => !['project', 'lost', 'ghosted'].includes(l.status))
+  const keep = (j.leads || []).filter((l) => !(KIND === 'survey' ? ['lost', 'ghosted'] : ['project', 'lost', 'ghosted']).includes(l.status))
     .map((l) => ({ id: l.id, name: l.name || l.email || 'Lead', address: l.address || '', status: l.status, consult: l.consult || '' }));
   try { localStorage.setItem(LEADS_KEY, JSON.stringify(keep)); } catch (e) {}
   return keep;
@@ -156,7 +248,7 @@ async function drawSync() {
   const vs = await allVisits(), waiting = vs.filter((v) => v.dirty && (v.leadId || v.newLead)).length, bar = $('cf-sync'), t = $('cf-sync-t'), btn = $('cf-sync-now');
   bar.className = 'cf-sync'; btn.hidden = true;
   if (!navigator.onLine) { bar.classList.add('off'); t.textContent = waiting ? `Offline · ${waiting} visit${waiting > 1 ? 's' : ''} saved on this phone, will sync later` : 'Offline · saving on this phone'; return; }
-  if (lastError === 'signed-out') { bar.classList.add('err'); t.innerHTML = 'Sign in to upload your visits. <a href="login.html?next=consult.html">Sign in</a>'; return; }
+  if (lastError === 'signed-out') { bar.classList.add('err'); t.innerHTML = 'Sign in to upload your visits. <a href="login.html?next=' + KIND + '.html">Sign in</a>'; return; }
   if (syncing) { bar.classList.add('wait'); t.textContent = 'Syncing…'; return; }
   if (waiting) { bar.classList.add(lastError ? 'err' : 'wait'); t.textContent = lastError ? `${waiting} waiting to sync · last try didn’t go through` : `${waiting} waiting to sync`; btn.hidden = false; return; }
   t.textContent = 'Online · everything is synced';
@@ -165,7 +257,7 @@ async function drawSync() {
 // ---------- Sync visits up to their leads ----------
 async function syncOne(v) {
   if (!v.leadId && v.newLead && v.newLead.name.trim()) {
-    const n = v.newLead, r = await api('leads', { method: 'POST', body: JSON.stringify({ name: n.name.trim(), phone: n.phone, email: n.email, address: n.address, message: 'Added at the consult visit' }) });
+    const n = v.newLead, r = await api('leads', { method: 'POST', body: JSON.stringify({ name: n.name.trim(), phone: n.phone, email: n.email, address: n.address, message: KIND === 'survey' ? 'Added at the site survey' : 'Added at the consult visit' }) });
     v.leadId = r.lead.id; v.leadName = r.lead.name; v.newLead = null; await putVisit(v);
     refreshLeads().catch(() => {});
   }
@@ -199,7 +291,7 @@ async function syncOne(v) {
   const photos = [];
   for (const pid of v.photos) { const p = await getPhoto(pid); if (p && p.fid) photos.push({ fid: p.fid, name: p.name }); }
   const stamp = v.updatedAt;
-  const { consult: c } = await api('leads/' + encodeURIComponent(v.leadId) + '/consult', { method: 'PUT', body: JSON.stringify({ visitId: v.id, room: v.room, visitedAt: v.date, answers: v.answers, stamps: v.stamps || {}, removed: v.removed || [], photos, recordings, updatedAt: v.updatedAt }) });
+  const { consult: c } = await api('leads/' + encodeURIComponent(v.leadId) + '/' + KIND, { method: 'PUT', body: JSON.stringify({ visitId: v.id, room: v.room, visitedAt: v.date, answers: v.answers, stamps: v.stamps || {}, removed: v.removed || [], photos, recordings, updatedAt: v.updatedAt }) });
   const fresh = (await allVisits()).find((x) => x.id === v.id) || v;
   if (fresh.updatedAt === stamp) { await takeIn(fresh, c); fresh.dirty = false; fresh.syncedAt = new Date().toISOString(); fresh.leadId = v.leadId; fresh.newLead = null; await putVisit(fresh); }
   return true;
@@ -253,7 +345,7 @@ async function drawList() {
     '<li class="cf-empty">No visits on this phone yet.</li>';
   $('cf-visits').querySelectorAll('li[data-id]').forEach((li) => { li.onclick = () => openVisit(vs.find((v) => v.id === li.dataset.id)); });
 }
-function showList() { current = null; $('cf-form').hidden = true; $('cf-list-view').hidden = false; history.replaceState(null, '', 'consult.html'); drawList(); window.scrollTo(0, 0); }
+function showList() { current = null; $('cf-form').hidden = true; $('cf-list-view').hidden = false; history.replaceState(null, '', KIND + '.html'); drawList(); window.scrollTo(0, 0); }
 
 // ---------- One visit ----------
 let current = null, saveTimer;
@@ -267,7 +359,7 @@ function drawSaved() { $('cf-saved').textContent = current.dirty ? (navigator.on
 function fillLeadPicker() {
   if (!current) return;
   const leads = cachedLeads(), sel = $('cf-lead');
-  const order = { consult: 0, owe: 1, contacted: 2, new: 3 };
+  const order = KIND === 'survey' ? { paid: 0, signed: 1, project: 2 } : { consult: 0, owe: 1, contacted: 2, new: 3 };
   const list = leads.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
   if (current.leadId && !list.some((l) => l.id === current.leadId)) list.unshift({ id: current.leadId, name: current.leadName || 'This lead' });
   sel.innerHTML = '<option value="">Pick the lead…</option>' + list.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}${l.address ? ' · ' + esc(l.address.split(',')[0]) : ''}</option>`).join('') + '<option value="__new">+ New lead (not in the list)</option>';
@@ -313,7 +405,7 @@ function drawSections() {
   const wrap = $('cf-sections');
   if (!current.room) { wrap.innerHTML = '<p class="cf-hint">Pick the room to see its questions.</p>'; return; }
   wrap.innerHTML = '';
-  SECTIONS.filter((s) => showsFor(s, current.room)).forEach((s, i) => {
+  FORM.filter((s) => showsFor(s, current.room)).forEach((s, i) => {
     const card = document.createElement('section'); card.className = 'cf-card cf-fold' + (i === 0 ? ' open' : '');
     card.innerHTML = `<h2>${esc(s.title)}<span class="cf-count"></span></h2><div class="cf-body"></div>`;
     const body = card.querySelector('.cf-body'), count = () => { const n = answered(s); card.querySelector('.cf-count').textContent = n ? `${n} of ${s.fields.length}` : ''; };
@@ -430,14 +522,14 @@ $('cf-audio-in').addEventListener('change', async function () {
 function drawRoom() { chips($('cf-room'), ROOMS, false, current.room, (v) => { current.room = v; (current.stamps = current.stamps || {}).room = new Date().toISOString(); changed(); drawSections(); }); }
 async function openVisit(v) {
   current = v; $('cf-list-view').hidden = true; $('cf-form').hidden = false;
-  history.replaceState(null, '', 'consult.html?visit=' + encodeURIComponent(v.id));
+  history.replaceState(null, '', KIND + '.html?visit=' + encodeURIComponent(v.id));
   fillLeadPicker(); fillNewLead(); $('cf-date').value = v.date || today();
   drawRoom(); drawSections(); drawPhotos(); drawRecs(); drawSaved(); window.scrollTo(0, 0);
   await putVisit(v);
   // Already synced: bring in anything the other person has added since
   if (navigator.onLine && v.leadId && !v.dirty) {
     try {
-      const { consult: c } = await api('leads/' + encodeURIComponent(v.leadId) + '/consult');
+      const { consult: c } = await api('leads/' + encodeURIComponent(v.leadId) + '/' + KIND);
       const now = (await allVisits()).find((x) => x.id === v.id);
       if (c && now && !now.dirty && current && current.id === v.id) { await takeIn(now, c); await putVisit(now); current = now; fillLeadPicker(); $('cf-date').value = now.date; drawRoom(); redrawSections(); drawPhotos(); drawRecs(); drawSaved(); }
     } catch (e) {}
@@ -461,7 +553,8 @@ async function openForLead(leadId) {
   const v = blank(leadId); v.leadName = (cachedLeads().find((l) => l.id === leadId) || {}).name || '';
   if (navigator.onLine) {
     try {
-      const { consult: c } = await api('leads/' + encodeURIComponent(leadId) + '/consult');
+      const { consult: c } = await api('leads/' + encodeURIComponent(leadId) + '/' + KIND);
+      if (!c && KIND === 'survey') { const k = await api('leads/' + encodeURIComponent(leadId) + '/consult').catch(() => ({})); if (k.consult && k.consult.room) v.room = k.consult.room; }   // same room as the consult
       if (c) {
         Object.assign(v, { id: c.visitId || v.id, room: c.room || '', date: c.visitedAt || v.date, answers: c.answers || {}, stamps: c.stamps || {}, removed: c.removed || [], people: c.people || [], notes: c.notes || null, fromRecording: c.fromRecording || [], recordings: (c.recordings || []).map((r) => ({ ...r, remote: true })), dirty: false, syncedAt: c.updatedAt, photos: [] });
         for (const p of c.photos || []) { const pid = uid(); await putPhoto({ pid, visitId: v.id, blob: null, name: p.name, fid: p.fid }); v.photos.push(pid); }

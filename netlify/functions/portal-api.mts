@@ -358,11 +358,14 @@ export default async (req: Request, context: Context) => {
     const leads = ((await store().get("leads", { type: "json" })) || []) as any[]
     if (parts[1] === "pending" && req.method === "GET") {
       const out = []
-      for (const l of leads.filter((x) => x.consultForm)) {
-        const c = (await store().get(`consult/${l.id}`, { type: "json" })) as any; if (!c) continue
-        const ready = (c.recordings || []).filter((r: any) => r.done && r.uploaded && r.parts > 0)
-        const done = new Set(c.notes?.from || [])
-        if (ready.length && ready.some((r: any) => !done.has(r.rid))) out.push({ lead: l.id, name: l.name || "", room: c.room, visitedAt: c.visitedAt, recordings: ready, answers: c.answers || {}, notes: c.notes || null })
+      for (const l of leads.filter((x) => x.consultForm || x.surveyForm)) {
+        for (const kind of ["consult", "survey"]) {
+          if (!(kind === "survey" ? l.surveyForm : l.consultForm)) continue
+          const c = (await store().get(`${kind}/${l.id}`, { type: "json" })) as any; if (!c) continue
+          const ready = (c.recordings || []).filter((r: any) => r.done && r.uploaded && r.parts > 0)
+          const done = new Set(c.notes?.from || [])
+          if (ready.length && ready.some((r: any) => !done.has(r.rid))) out.push({ lead: l.id, kind, name: l.name || "", room: c.room, visitedAt: c.visitedAt, recordings: ready, answers: c.answers || {}, notes: c.notes || null })
+        }
       }
       return json({ pending: out })
     }
@@ -370,9 +373,10 @@ export default async (req: Request, context: Context) => {
       const got = await files().getWithMetadata(`lead-${clean(parts[2])}/au-${clean(parts[3])}-${Number(parts[4]) || 0}`, { type: "arrayBuffer" }); if (!got) return json({ error: "not-found" }, 404)
       return new Response(got.data as ArrayBuffer, { headers: { "Content-Type": String((got.metadata as any)?.type || "audio/mp4"), "Cache-Control": "no-store" } })
     }
-    if (parts[1] === "notes" && parts[2] && req.method === "PUT") {
+    if (parts[1] === "notes" && parts[2] && req.method === "PUT") {   // notes/:lead (consult) or notes/:lead/survey
       const l = leads.find((x) => x.id === parts[2]); if (!l) return json({ error: "not-found" }, 404)
-      const c = (await store().get(`consult/${l.id}`, { type: "json" })) as any; if (!c) return json({ error: "no-consult" }, 404)
+      const kind = parts[3] === "survey" ? "survey" : "consult"
+      const c = (await store().get(`${kind}/${l.id}`, { type: "json" })) as any; if (!c) return json({ error: "no-" + kind }, 404)
       const b = (await req.json().catch(() => ({}))) as any, str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n), now = new Date().toISOString()
       const sections: Record<string, string> = {}
       for (const [k, v] of Object.entries(b.sections && typeof b.sections === "object" ? b.sections : {})) if (str(v, 4000)) sections[clean(k)] = str(v, 4000)
@@ -386,8 +390,8 @@ export default async (req: Request, context: Context) => {
         c.answers[key] = val; c.stamps[key] = now; filled.push(key)
       }
       c.fromRecording = [...new Set([...(c.fromRecording || []), ...filled])]
-      c.updatedAt = now; await store().setJSON(`consult/${l.id}`, c)
-      l.notes = [...(l.notes || []), { at: now, by: "Claude", text: "Consult notes added from the recording" }]; l.updatedAt = now; await store().setJSON("leads", leads)
+      c.updatedAt = now; await store().setJSON(`${kind}/${l.id}`, c)
+      l.notes = [...(l.notes || []), { at: now, by: "Claude", text: `${kind === "survey" ? "Site survey" : "Consult"} notes added from the recording` }]; l.updatedAt = now; await store().setJSON("leads", leads)
       return json({ ok: true, filled })
     }
     return json({ error: "method" }, 405)
@@ -714,11 +718,13 @@ export default async (req: Request, context: Context) => {
       }
       // Consult form (admin, filled in on a phone at the visit, often offline and synced later):
       // GET/PUT leads/:id/consult, POST leads/:id/consult-photo, GET leads/:id/consult-photo/:fid
-      if (parts[2] === "consult" && req.method === "GET") return json({ consult: (await store().get(`consult/${l.id}`, { type: "json" })) || null })
-      if (parts[2] === "consult" && req.method === "PUT") {
+      // The site survey (after the design deposit) works the same way: GET/PUT leads/:id/survey (photos and recordings share the routes above).
+      const formKind = parts[2] === "survey" ? "survey" : "consult"
+      if ((parts[2] === "consult" || parts[2] === "survey") && req.method === "GET") return json({ consult: (await store().get(`${formKind}/${l.id}`, { type: "json" })) || null })
+      if ((parts[2] === "consult" || parts[2] === "survey") && req.method === "PUT") {
         const b = await req.json().catch(() => null) as any; if (!b || typeof b !== "object") return json({ error: "bad-json" }, 400)
         const raw = JSON.stringify(b.answers || {}); if (raw.length > 60_000) return json({ error: "too-large" }, 413)
-        const before = ((await store().get(`consult/${l.id}`, { type: "json" })) || null) as any
+        const before = ((await store().get(`${formKind}/${l.id}`, { type: "json" })) || null) as any
         // Ashley and Greg may each fill in the same visit on their own phone (often offline), so merge question by question:
         // each answer carries the time it was last changed, and the newer one wins. Photos from both phones are kept unless removed.
         const sent = JSON.parse(raw) as Record<string, unknown>, sentStamps = (b.stamps && typeof b.stamps === "object" ? b.stamps : {}) as Record<string, string>
@@ -747,8 +753,12 @@ export default async (req: Request, context: Context) => {
           notes: before?.notes || null, fromRecording: before?.fromRecording || [],
           by: me.email, people: [...new Set([...(before?.people || []), me.email])], updatedAt: new Date().toISOString(), firstSavedAt: before?.firstSavedAt || new Date().toISOString() }
         if (JSON.stringify(answers).length > 120_000) return json({ error: "too-large" }, 413)
-        await store().setJSON(`consult/${l.id}`, consult)
-        if (!before) { l.notes = [...(l.notes || []), { at: consult.updatedAt, by: me.email, text: `Consult form filled in${consult.room ? ` (${consult.room.toLowerCase()})` : ""}` }]; l.consultForm = consult.updatedAt; l.updatedAt = consult.updatedAt; await store().setJSON("leads", leads) }
+        await store().setJSON(`${formKind}/${l.id}`, consult)
+        if (!before) {
+          l.notes = [...(l.notes || []), { at: consult.updatedAt, by: me.email, text: `${formKind === "survey" ? "Site survey" : "Consult form"} filled in${consult.room ? ` (${consult.room.toLowerCase()})` : ""}` }]
+          if (formKind === "survey") l.surveyForm = consult.updatedAt; else l.consultForm = consult.updatedAt
+          l.updatedAt = consult.updatedAt; await store().setJSON("leads", leads)
+        }
         return json({ ok: true, consult })
       }
       if (parts[2] === "consult-photo" && req.method === "POST") {
@@ -797,7 +807,7 @@ export default async (req: Request, context: Context) => {
       const gone = leads.find((x) => x.id === parts[1])
       const left = leads.filter((x) => x.id !== parts[1]); if (left.length === leads.length) return json({ error: "not-found" }, 404)
       if (gone?.pageKey) await store().delete(`leadkey/${gone.pageKey}`)
-      await store().delete(`leadpage/${parts[1]}`); await store().delete(`consult/${parts[1]}`)
+      await store().delete(`leadpage/${parts[1]}`); await store().delete(`consult/${parts[1]}`); await store().delete(`survey/${parts[1]}`)
       await store().setJSON("leads", left); return json({ ok: true })
     }
     return json({ error: "method" }, 405)

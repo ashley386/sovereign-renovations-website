@@ -3,11 +3,11 @@
    - The one exception is the consult visit form (consult.html): its page, scripts and styles are kept on the phone
      so Greg can fill it in with no signal. The answers themselves are saved by the page on the phone, not here,
      and no project data is stored by this worker. */
-const CACHE = 'sr-portal-v2';
+const CACHE = 'sr-portal-v3';
 const OFFLINE = '/portal/app/offline.html';
 const SHELL = [
   OFFLINE, '/portal/app/icon-192.png',
-  '/portal/consult.html', '/portal/consult.js', '/portal/consult.css',
+  '/portal/consult.html', '/portal/survey.html', '/portal/consult.js', '/portal/consult.css',
   '/portal/auth.js', '/portal/renew.js', '/portal/vendor/identity.js',
   '/portal/portal.css', '/assets/css/sr-2026.css', '/assets/images/brand/seal-light.png'
 ];
