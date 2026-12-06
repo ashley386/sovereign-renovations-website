@@ -82,3 +82,14 @@ body.portal .pt-bar { position: static; }   /* only the sync bar stays pinned, t
 .cf-addon { display: grid; gap: 10px; border: 1px solid var(--sr-rule); padding: 12px; background: #fdfcf9; }
 .cf-addon .cf-del { justify-self: start; }
 @media (min-width: 640px) { .cf-addon { grid-template-columns: 1fr 1fr; } .cf-addon label:nth-child(3) { grid-column: 1 / -1; } }
+
+/* Rooms */
+.cf-rooms { display: grid; gap: 12px; margin-top: 6px; }
+.cf-tabs button { font-weight: 500; }
+.cf-add button { font-size: 14px; color: var(--sr-bronze); border-style: dashed; }
+.cf-room-edit { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.cf-room-edit .cf-l { flex: 1 1 200px; margin: 0; }
+.cf-roombar { position: sticky; top: 34px; z-index: 40; background: var(--sr-cream); padding: 10px 0; margin: 4px 0 10px; border-bottom: 1px solid var(--sr-rule); display: grid; gap: 6px; }
+.cf-roombar b { font-family: var(--sr-serif); font-weight: 400; font-size: 24px; color: var(--sr-ink); }
+.cf-roombar .cf-l { margin: 0; }
+.cf-roombar .cf-tabs button { min-height: 36px; padding: 6px 12px; font-size: 14px; }

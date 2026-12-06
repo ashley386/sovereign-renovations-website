@@ -750,6 +750,9 @@ export default async (req: Request, context: Context) => {
         for (const k of Object.keys(sent)) if (newer(k)) { answers[k] = sent[k]; stamps[k] = String(sentStamps[k] || fallback) }
         let room = before?.room || "", visitedAt = before?.visitedAt || ""
         if (b.room && newer("room")) { room = String(b.room).slice(0, 40); stamps.room = String(sentStamps.room || fallback) }
+        // Visits can cover several rooms ("room.<id>" answers, from either phone): the room line is rebuilt from all of them
+        const roomEntries = Object.entries(answers).filter(([k, v]) => k.startsWith("room.") && v && typeof v === "object") as [string, any][]
+        if (roomEntries.length) room = roomEntries.sort((x, y) => (String(x[1].at) < String(y[1].at) ? -1 : 1)).map(([, v]) => String(v.name || v.type || "")).filter(Boolean).join(" + ").slice(0, 200)
         if (b.visitedAt && newer("date")) { visitedAt = String(b.visitedAt).slice(0, 40); stamps.date = String(sentStamps.date || fallback) }
         const removed = [...new Set([...(before?.removed || []), ...(Array.isArray(b.removed) ? b.removed : []).map((x: unknown) => clean(String(x)))])].slice(-200)
         const photos: { fid: string; name: string }[] = []

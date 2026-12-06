@@ -12,13 +12,13 @@ const KIND = document.body.dataset.kind === 'survey' ? 'survey' : 'consult';
 // [key, label, type, options]   type: one = pick one, many = pick any, text, num, long
 const ROOMS = ['Kitchen', 'Primary bath', 'Hall bath', 'Powder room'];
 const SECTIONS = [
-  { id: 'client', title: 'Client & timing', rooms: 'all', fields: [
+  { id: 'client', title: 'Client & timing', rooms: 'all', shared: true, fields: [
     ['decide', 'Who makes the decisions', 'text'],
     ['timeline', 'When they want it done', 'one', ['ASAP', '1–3 months', '3–6 months', '6+ months', 'Not sure']],
     ['budget', 'Budget they mentioned', 'text'],
     ['repeat', 'Client', 'one', ['New client', 'Repeat client']],
     ['source', 'How they found us', 'one', ['Website', 'Instagram / Facebook', 'Google', 'Referral', 'Yard sign', 'Other']] ] },
-  { id: 'house', title: 'The house', rooms: 'all', fields: [
+  { id: 'house', title: 'The house', rooms: 'all', shared: true, fields: [
     ['age', 'Age of the house', 'one', ['Under 10 yrs', '10–25 yrs', '25–40 yrs', '40+ yrs']],
     ['foundation', 'Foundation', 'one', ['Slab', 'Crawl space', 'Basement', 'Not sure']],
     ['level', 'Room is on the', 'one', ['Main floor', 'Upstairs', 'Basement']],
@@ -73,7 +73,7 @@ const SECTIONS = [
     ['lighting', 'Lighting & electrical', 'many', ['Recessed', 'Pendants', 'Under-cabinet', 'Replace fixtures', 'Add outlets']],
     ['paint', 'Paint', 'many', ['Walls', 'Ceiling', 'Trim', 'Doors']],
     ['walls', 'Walls or openings changing', 'text'] ] },
-  { id: 'wrap', title: 'Wrap-up', rooms: 'all', fields: [
+  { id: 'wrap', title: 'Wrap-up', rooms: 'all', shared: true, fields: [
     ['next', 'Where it stands', 'one', ['Owe them a ballpark', 'Thinking it over', 'Not a fit']],
     ['follow', 'Anything to follow up on', 'long'],
     ['scan', 'Polycam scan (last thing before you leave; stop any recording first)', 'one', ['Done', 'Not done']] ] }
@@ -153,11 +153,11 @@ const SURVEY_SECTIONS = [
     ['paint', 'Paint', 'many', ['Walls', 'Ceiling', 'Trim', 'Doors']],
     ['trim', 'Trim to replace', 'many', ['Baseboard', 'Door casing', 'Window casing', 'Crown', 'None']],
     ['doorsNew', 'Doors to replace', 'num'] ] },
-  { id: 'design', title: 'Design talk', rooms: 'all', fields: [
+  { id: 'design', title: 'Design talk', rooms: 'all', shared: true, fields: [
     ['changes', 'Changes they want from the concept', 'long'],
     ['explore', 'Ideas to explore', 'long'],
     ['decided', 'Decisions made today', 'long'] ] },
-  { id: 'logistics', title: 'Subs & logistics', rooms: 'all', fields: [
+  { id: 'logistics', title: 'Subs & logistics', rooms: 'all', shared: true, fields: [
     ['subs', 'Send plans to', 'many', ['Trey (tile)', 'Basil (paint)', 'City Mirror (glass)', 'Kate (countertops)', 'Electrician', 'Plumber', 'HVAC']],
     ['permit', 'Permit', 'one', ['Needed', 'Not needed', 'Check with the county']],
     ['access', 'Access & parking', 'text'],
@@ -389,7 +389,7 @@ function chips(box, options, multi, value, onPick) {
     mark(val); onPick(val);
   };
 }
-function answered(sec) { return sec.fields.filter(([k]) => { const v = current.answers[sec.id + '.' + k]; return Array.isArray(v) ? v.length : v; }).length; }
+function answered(sec, pre = '') { return sec.fields.filter(([k]) => { const v = current.answers[pre + sec.id + '.' + k]; return Array.isArray(v) ? v.length : v; }).length; }
 function redrawSections() { const open = [...document.querySelectorAll('#cf-sections .cf-card.open h2')].map((h) => h.firstChild.textContent); drawSections(); document.querySelectorAll('#cf-sections .cf-card').forEach((c) => { const t = c.querySelector('h2').firstChild.textContent; c.classList.toggle('open', open.includes(t) || (t === 'Add-ons' && addonItems().length > 0)); }); }
 function drawNotes() {
   const n = current.notes, box = $('cf-notes');
@@ -424,38 +424,90 @@ function drawAddons(wrap) {
   chipsBox.onclick = (e) => { const b = e.target.closest('button'); if (b) add(b.hasAttribute('data-other') ? '' : b.textContent); };
   if (boxes.length > 1) wrap.insertBefore(card, boxes[boxes.length - 1]); else wrap.appendChild(card);
 }
+// Rooms: a visit can cover several (a kitchen and a bath, or three baths). Each room is saved as its own answer
+// ("room.<id>" = {type, name, at}) so rooms added on two phones both stay. A room's answers are keyed "<id>.<section>.<field>";
+// the one room of a visit made before rooms existed ("r0") keeps the plain keys it already had.
+const roomList = () => Object.entries(current.answers).filter(([k, v]) => k.startsWith('room.') && v && typeof v === 'object')
+  .map(([k, v]) => ({ rid: k.slice(5), ...v })).sort((x, y) => (x.at < y.at ? -1 : 1));
+const prefixOf = (rid) => (rid === 'r0' ? '' : rid + '.');
+let activeRoom = '';
+function migrateRooms() {   // older one-room visit -> a visit with that one room
+  if (current.room && !Object.keys(current.answers).some((k) => k.startsWith('room.')) && ROOMS.includes(current.room))
+    current.answers['room.r0'] = { type: current.room, name: current.room, at: '2000-01-01T00:00:00.000Z' };
+}
+function roomsChanged() {   // the visit's room line ("Kitchen + Primary bath") shows on lists and the dashboard
+  current.room = roomList().map((r) => r.name).join(' + ');
+  (current.stamps = current.stamps || {}).room = new Date().toISOString();
+}
+function addRoom(type) {
+  const same = roomList().filter((r) => r.type === type).length, rid = 'r' + uid();
+  setAns('room.' + rid, { type, name: same ? type + ' ' + (same + 1) : type, at: new Date().toISOString() });
+  roomsChanged(); activeRoom = rid; changed(); drawRoom(); drawSections();
+}
+function drawRoom() {
+  migrateRooms();
+  const box = $('cf-room'), rooms = roomList();
+  if (!rooms.some((r) => r.rid === activeRoom)) activeRoom = rooms.length ? rooms[0].rid : '';
+  box.className = 'cf-rooms';
+  box.innerHTML = (rooms.length ? '<div class="cf-chips cf-tabs">' + rooms.map((r) => '<button type="button" data-rid="' + esc(r.rid) + '"' + (r.rid === activeRoom ? ' class="on"' : '') + '>' + esc(r.name) + '</button>').join('') + '</div>' : '') +
+    (rooms.length && activeRoom ? '<div class="cf-room-edit"><label class="cf-l">Room name<input id="cf-room-name"></label><button type="button" class="cf-del" id="cf-room-rm">Remove this room</button></div>' : '') +
+    '<div class="cf-l">' + (rooms.length ? 'Add another room' : 'Add the rooms you&rsquo;re looking at') + '<div class="cf-chips cf-add">' + ROOMS.map((t) => '<button type="button" data-v="' + esc(t) + '">+ ' + esc(t) + '</button>').join('') + '</div></div>';
+  box.querySelectorAll('[data-rid]').forEach((b) => { b.onclick = () => { activeRoom = b.dataset.rid; drawRoom(); redrawSections(); }; });
+  box.querySelectorAll('.cf-add [data-v]').forEach((b) => { b.onclick = () => addRoom(b.dataset.v); });
+  const nm = $('cf-room-name'), r = rooms.find((x) => x.rid === activeRoom);
+  if (nm && r) {
+    nm.value = r.name;
+    nm.addEventListener('input', () => { setAns('room.' + r.rid, { ...current.answers['room.' + r.rid], name: nm.value || r.type }); roomsChanged(); document.querySelectorAll('[data-rid="' + r.rid + '"]').forEach((t) => { t.textContent = nm.value || r.type; }); const h = document.querySelector('.cf-roombar b'); if (h) h.textContent = nm.value || r.type; });
+    $('cf-room-rm').onclick = () => { if (!confirm('Remove ' + r.name + ' from this visit? Its answers stay saved but won’t show.')) return; setAns('room.' + r.rid, ''); roomsChanged(); activeRoom = ''; changed(); drawRoom(); drawSections(); };
+  }
+}
+function sectionCard(s, rid, open) {
+  const pre = rid ? prefixOf(rid) : '', noteKey = rid && rid !== 'r0' ? rid + '-' + s.id : s.id;
+  const card = document.createElement('section'); card.className = 'cf-card cf-fold' + (open ? ' open' : '');
+  card.innerHTML = `<h2>${esc(s.title)}<span class="cf-count"></span></h2><div class="cf-body"></div>`;
+  const body = card.querySelector('.cf-body'), count = () => { const n = answered(s, pre); card.querySelector('.cf-count').textContent = n ? `${n} of ${s.fields.length}` : ''; };
+  card.querySelector('h2').onclick = () => card.classList.toggle('open');
+  s.fields.forEach(([k, label, type, opt]) => {
+    const key = pre + s.id + '.' + k, el = document.createElement(type === 'one' || type === 'many' ? 'div' : 'label'); el.className = 'cf-l'; el.append(label);
+    if ((current.fromRecording || []).includes(key)) { const t = document.createElement('span'); t.className = 'cf-tag'; t.textContent = '· from recording'; el.append(t); }
+    if (type === 'one' || type === 'many') { const box = document.createElement('div'); el.appendChild(box); chips(box, opt, type === 'many', current.answers[key], (v) => { setAns(key, v); count(); }); }
+    else {
+      const inp = document.createElement(type === 'long' ? 'textarea' : 'input');
+      if (type === 'num') { inp.type = 'text'; inp.inputMode = 'decimal'; }
+      if (typeof opt === 'string') inp.placeholder = opt;
+      inp.value = current.answers[key] || '';
+      inp.addEventListener('input', () => { setAns(key, inp.value); count(); });
+      el.appendChild(inp);
+    }
+    body.appendChild(el);
+  });
+  const notes = document.createElement('label'); notes.className = 'cf-l'; notes.append('Notes');
+  const ta = document.createElement('textarea'); ta.rows = 3; ta.value = current.answers[pre + s.id + '.notes'] || '';
+  ta.addEventListener('input', () => setAns(pre + s.id + '.notes', ta.value));
+  notes.appendChild(ta); body.appendChild(notes);
+  const fromRec = current.notes && current.notes.sections && current.notes.sections[noteKey];
+  if (fromRec) { const d = document.createElement('div'); d.className = 'cf-fromrec'; d.innerHTML = '<b>From the recording</b>'; d.append(fromRec); body.appendChild(d); }
+  count(); return card;
+}
 function drawSections() {
   drawNotes();
-  const wrap = $('cf-sections');
-  if (!current.room) { wrap.innerHTML = '<p class="cf-hint">Pick the room to see its questions.</p>'; drawAddons(wrap); return; }
-  wrap.innerHTML = '';
-  FORM.filter((s) => showsFor(s, current.room)).forEach((s, i) => {
-    const card = document.createElement('section'); card.className = 'cf-card cf-fold' + (i === 0 ? ' open' : '');
-    card.innerHTML = `<h2>${esc(s.title)}<span class="cf-count"></span></h2><div class="cf-body"></div>`;
-    const body = card.querySelector('.cf-body'), count = () => { const n = answered(s); card.querySelector('.cf-count').textContent = n ? `${n} of ${s.fields.length}` : ''; };
-    card.querySelector('h2').onclick = () => card.classList.toggle('open');
-    s.fields.forEach(([k, label, type, opt]) => {
-      const key = s.id + '.' + k, el = document.createElement(type === 'one' || type === 'many' ? 'div' : 'label'); el.className = 'cf-l'; el.append(label);
-      if ((current.fromRecording || []).includes(key)) { const t = document.createElement('span'); t.className = 'cf-tag'; t.textContent = '· from recording'; el.append(t); }
-      if (type === 'one' || type === 'many') { const box = document.createElement('div'); el.appendChild(box); chips(box, opt, type === 'many', current.answers[key], (v) => { count(); setAns(key, v); }); }
-      else {
-        const inp = document.createElement(type === 'long' ? 'textarea' : 'input');
-        if (type === 'num') { inp.type = 'text'; inp.inputMode = 'decimal'; }
-        if (typeof opt === 'string') inp.placeholder = opt;
-        inp.value = current.answers[key] || '';
-        inp.addEventListener('input', () => { setAns(key, inp.value); count(); });
-        el.appendChild(inp);
-      }
-      body.appendChild(el);
-    });
-    const notes = document.createElement('label'); notes.className = 'cf-l'; notes.append('Notes');
-    const ta = document.createElement('textarea'); ta.rows = 3; ta.value = current.answers[s.id + '.notes'] || '';
-    ta.addEventListener('input', () => setAns(s.id + '.notes', ta.value));
-    notes.appendChild(ta); body.appendChild(notes);
-    const fromRec = current.notes && current.notes.sections && current.notes.sections[s.id];
-    if (fromRec) { const d = document.createElement('div'); d.className = 'cf-fromrec'; d.innerHTML = '<b>From the recording</b>'; d.append(fromRec); body.appendChild(d); }
-    count(); wrap.appendChild(card);
-  });
+  const wrap = $('cf-sections'); wrap.innerHTML = '';
+  const firstRoomSec = FORM.findIndex((x) => !x.shared);
+  const top = FORM.filter((x, i) => x.shared && i < firstRoomSec), bottom = FORM.filter((x, i) => x.shared && i > firstRoomSec);
+  const rooms = roomList(); if (!rooms.some((r) => r.rid === activeRoom)) activeRoom = rooms.length ? rooms[0].rid : '';
+  const room = rooms.find((r) => r.rid === activeRoom);
+  top.forEach((x, i) => wrap.appendChild(sectionCard(x, '', i === 0)));
+  // the room's own questions, with a bar to switch rooms
+  const bar = document.createElement('div'); bar.className = 'cf-roombar';
+  if (!room) bar.innerHTML = '<p class="cf-hint">Add a room in the Visit box to see its questions.</p>';
+  else {
+    bar.innerHTML = '<span class="cf-l">Room</span><b></b>' + (rooms.length > 1 ? '<div class="cf-chips cf-tabs">' + rooms.map((r) => '<button type="button" data-rid="' + esc(r.rid) + '"' + (r.rid === activeRoom ? ' class="on"' : '') + '>' + esc(r.name) + '</button>').join('') + '</div>' : '');
+    bar.querySelector('b').textContent = room.name;
+    bar.querySelectorAll('[data-rid]').forEach((b) => { b.onclick = () => { activeRoom = b.dataset.rid; drawRoom(); redrawSections(); document.querySelector('.cf-roombar').scrollIntoView({ block: 'start' }); }; });
+  }
+  wrap.appendChild(bar);
+  if (room) FORM.filter((x) => !x.shared && showsFor(x, room.type)).forEach((x, i) => wrap.appendChild(sectionCard(x, room.rid, !top.length && i === 0)));
+  bottom.forEach((x) => wrap.appendChild(sectionCard(x, '', false)));
   drawAddons(wrap);
 }
 
@@ -544,10 +596,10 @@ $('cf-audio-in').addEventListener('change', async function () {
   changed(); drawRecs();
 });
 
-function drawRoom() { chips($('cf-room'), ROOMS, false, current.room, (v) => { current.room = v; (current.stamps = current.stamps || {}).room = new Date().toISOString(); changed(); drawSections(); }); }
 async function openVisit(v) {
   current = v; $('cf-list-view').hidden = true; $('cf-form').hidden = false;
   history.replaceState(null, '', KIND + '.html?visit=' + encodeURIComponent(v.id));
+  migrateRooms(); activeRoom = '';
   fillLeadPicker(); fillNewLead(); $('cf-date').value = v.date || today();
   drawRoom(); drawSections(); drawPhotos(); drawRecs(); drawSaved(); window.scrollTo(0, 0);
   await putVisit(v);
@@ -579,7 +631,10 @@ async function openForLead(leadId) {
   if (navigator.onLine) {
     try {
       const { consult: c } = await api('leads/' + encodeURIComponent(leadId) + '/' + KIND);
-      if (!c && KIND === 'survey') { const k = await api('leads/' + encodeURIComponent(leadId) + '/consult').catch(() => ({})); if (k.consult && k.consult.room) v.room = k.consult.room; }   // same room as the consult
+      if (!c && KIND === 'survey') {   // start with the same rooms as the consult
+        const k = (await api('leads/' + encodeURIComponent(leadId) + '/consult').catch(() => ({}))).consult;
+        if (k) { v.room = k.room || ''; for (const [key, val] of Object.entries(k.answers || {})) if (key.startsWith('room.') && val) { v.answers[key] = val; v.stamps[key] = new Date().toISOString(); } }
+      }
       if (c) {
         Object.assign(v, { id: c.visitId || v.id, room: c.room || '', date: c.visitedAt || v.date, answers: c.answers || {}, stamps: c.stamps || {}, removed: c.removed || [], people: c.people || [], notes: c.notes || null, fromRecording: c.fromRecording || [], recordings: (c.recordings || []).map((r) => ({ ...r, remote: true })), dirty: false, syncedAt: c.updatedAt, photos: [] });
         for (const p of c.photos || []) { const pid = uid(); await putPhoto({ pid, visitId: v.id, blob: null, name: p.name, fid: p.fid }); v.photos.push(pid); }
