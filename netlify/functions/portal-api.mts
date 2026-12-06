@@ -656,6 +656,22 @@ export default async (req: Request, context: Context) => {
   // GET /api/portal/leads                 -> all leads, newest first (website form leads arrive automatically)
   // POST /api/portal/leads {name,...}     -> add a lead by hand
   // PUT /api/portal/leads/:id {status, consult, note, project} -> update one
+  // GET /api/portal/project-lead/:project (admin) -> the lead a project came from, for its Site survey box.
+  // Projects set up directly (no lead) get a closed lead record ("Now a project") so the survey has a place to live.
+  if (parts[0] === "project-lead" && parts[1] && req.method === "GET") {
+    if (me.role !== "admin") return json({ error: "forbidden" }, 403)
+    const pid = clean(parts[1]), reg = await registry(), rec = reg[pid]; if (!rec) return json({ error: "not-found" }, 404)
+    const leads = ((await store().get("leads", { type: "json" })) || []) as any[]
+    let l = leads.find((x) => x.project === pid)
+    if (!l) {
+      const c = (rec.clients || [])[0] as any
+      l = { id: rid(), name: rec.name || pid, phone: "", email: String(c?.email || ""), address: String(rec.address || ""), message: "", source: "project", status: "project", project: pid, at: new Date().toISOString(), notes: [] }
+      leads.unshift(l); await store().setJSON("leads", leads)
+    }
+    const survey = (await store().get(`survey/${l.id}`, { type: "json" })) as any
+    return json({ lead: { id: l.id, name: l.name, project: pid }, survey: survey ? { updatedAt: survey.updatedAt, visitedAt: survey.visitedAt, room: survey.room, notes: !!survey.notes, recordings: (survey.recordings || []).length, people: survey.people || [] } : null })
+  }
+
   if (parts[0] === "leads") {
     if (me.role !== "admin") return json({ error: "forbidden" }, 403)
     const STATUSES = ["new", "contacted", "consult", "owe", "ballpark", "followed", "signed", "paid", "project", "lost", "ghosted"]

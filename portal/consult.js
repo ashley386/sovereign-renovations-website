@@ -214,7 +214,7 @@ function cachedLeads() { try { return JSON.parse(localStorage.getItem(LEADS_KEY)
 async function refreshLeads() {
   const j = await api('leads');
   const keep = (j.leads || []).filter((l) => !(KIND === 'survey' ? ['lost', 'ghosted'] : ['project', 'lost', 'ghosted']).includes(l.status))
-    .map((l) => ({ id: l.id, name: l.name || l.email || 'Lead', address: l.address || '', status: l.status, consult: l.consult || '' }));
+    .map((l) => ({ id: l.id, name: l.name || l.email || 'Lead', address: l.address || '', status: l.status, consult: l.consult || '', project: l.project || '' }));
   try { localStorage.setItem(LEADS_KEY, JSON.stringify(keep)); } catch (e) {}
   return keep;
 }
@@ -569,7 +569,12 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/portal/sw.j
 (async function start() {
   const q = new URLSearchParams(location.search);
   if (navigator.onLine) { try { await refreshLeads(); } catch (e) { if (e.message === 'signed-out') lastError = 'signed-out'; } }
-  if (q.get('lead')) await openForLead(q.get('lead'));
+  if (q.get('project')) {   // from a project's dashboard: find (or set up) the lead the survey lives on
+    let id = (cachedLeads().find((l) => l.project === q.get('project')) || {}).id;
+    if (navigator.onLine) { try { const j = await api('project-lead/' + encodeURIComponent(q.get('project'))); id = j.lead.id; await refreshLeads(); } catch (e) {} }
+    if (id) await openForLead(id); else { showList(); $('cf-sync-t').textContent = 'Open this project’s survey once with signal, then it works offline.'; }
+  }
+  else if (q.get('lead')) await openForLead(q.get('lead'));
   else if (q.get('visit')) { const v = (await allVisits()).find((x) => x.id === q.get('visit')); if (v) openVisit(v); else showList(); }
   else showList();
   drawSync(); syncAll();

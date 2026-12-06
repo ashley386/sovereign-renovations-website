@@ -58,6 +58,11 @@
             <p>Contacts, site access, vendors, money, private notes and activity.</p>
             <span class="ah-meta" id="lv-t-info">Contacts, notes and portal access</span><span class="ah-go">Open &rarr;</span>
         </a>
+        <a class="ah-tile" href="survey.html" id="lv-survey">
+            <span class="ah-k">Internal</span><h2>Site survey</h2>
+            <p>Measurements, conditions and the design talk, filled in on a phone (works with no signal). Recordings become notes.</p>
+            <span class="ah-meta" id="lv-t-survey">&hellip;</span><span class="ah-go">Open &rarr;</span>
+        </a>
         <a class="ah-tile" href="admin-estimate.html">
             <span class="ah-k">Client-facing</span><h2>Design &amp; estimate</h2>
             <p>Plans, estimate link and what it includes. Janet can leave notes, ask to take items off and approve.</p>
@@ -105,6 +110,26 @@
         </a>
     </main>
     <script src="admin-live.js"></script>
+    <script>
+    /* Site survey box: opens this project's survey and shows where it stands. */
+    (function () {
+      function go() {
+        var P = window.SRPortal, pid = (P && P.project) || window.SRProjectPick, a = document.getElementById('lv-survey'), meta = document.getElementById('lv-t-survey');
+        if (!pid) { meta.textContent = 'Open a project first'; return; }
+        a.href = 'survey.html?project=' + encodeURIComponent(pid);
+        if (!P || P.mode !== 'live') { meta.textContent = 'Not started'; return; }
+        P.api('project-lead/' + encodeURIComponent(pid)).then(function (j) {
+          a.href = 'survey.html?lead=' + encodeURIComponent(j.lead.id);
+          var s = j.survey; if (!s) { meta.textContent = 'Not started'; return; }
+          var d = new Date((s.visitedAt || s.updatedAt || '').slice(0, 10) + 'T12:00:00');
+          var who = (s.people || []).map(function (e) { var n = e.split('@')[0]; return n.charAt(0).toUpperCase() + n.slice(1); }).join(' & ');
+          meta.textContent = 'Done ' + (isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + (who ? ' by ' + who : '') +
+            (s.recordings ? (s.notes ? ' · notes added' : ' · notes coming') : '');
+        }).catch(function () { meta.textContent = 'Not started'; });
+      }
+      if (window.SRPortal) go(); else document.addEventListener('sr-portal-ready', go, { once: true });
+    })();
+    </script>
     <script type="module" src="auth.js"></script>
     <script src="job-todo.js"></script>
     <script src="app.js"></script>
