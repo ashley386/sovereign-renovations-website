@@ -23,8 +23,7 @@ const SECTIONS = [
     ['foundation', 'Foundation', 'one', ['Slab', 'Crawl space', 'Basement', 'Not sure']],
     ['level', 'Room is on the', 'one', ['Main floor', 'Upstairs', 'Basement']],
     ['living', 'Living there during the work', 'one', ['Yes', 'No', 'Not sure']],
-    ['flags', 'Red flags', 'many', ['Water damage', 'Soft floor', 'Mold', 'Old wiring', 'Small panel', 'HOA approval', 'Tight access / parking', 'Pets']],
-    ['scan', 'Polycam scan', 'one', ['Done', 'Not done']] ] },
+    ['flags', 'Red flags', 'many', ['Water damage', 'Soft floor', 'Mold', 'Old wiring', 'Small panel', 'HOA approval', 'Tight access / parking', 'Pets']] ] },
   { id: 'scope', title: 'Scope', rooms: 'all', fields: [
     ['level', 'How big a project', 'one', ['Refresh', 'Full remodel, same layout', 'Layout change']],
     ['finish', 'Finish level', 'one', ['Standard', 'Mid-range', 'High-end']],
@@ -76,12 +75,12 @@ const SECTIONS = [
     ['walls', 'Walls or openings changing', 'text'] ] },
   { id: 'wrap', title: 'Wrap-up', rooms: 'all', fields: [
     ['next', 'Where it stands', 'one', ['Owe them a ballpark', 'Thinking it over', 'Not a fit']],
-    ['follow', 'Anything to follow up on', 'long'] ] }
+    ['follow', 'Anything to follow up on', 'long'],
+    ['scan', 'Polycam scan (last thing before you leave; stop any recording first)', 'one', ['Done', 'Not done']] ] }
 ];
 // Site survey (Stage 2): exact quantities for the detailed estimate. Built from Ashley's Site Survey Checklist.
 const SURVEY_SECTIONS = [
-  { id: 'measure', title: 'Measurements & scan', rooms: 'all', fields: [
-    ['scan', 'Polycam scan', 'one', ['Done', 'Not done']],
+  { id: 'measure', title: 'Measurements', rooms: 'all', fields: [
     ['size', 'Room dimensions', 'text', 'e.g. 11\'4" x 9\'8"'],
     ['ceiling', 'Ceiling height', 'text', 'e.g. 8\' or 9\''],
     ['windows', 'Windows (size, height off the floor)', 'long'],
@@ -164,7 +163,8 @@ const SURVEY_SECTIONS = [
     ['access', 'Access & parking', 'text'],
     ['protect', 'Protection', 'many', ['Floor protection', 'Dust walls', 'Pets to secure', 'Furniture to move']],
     ['schedule', 'Schedule notes (work hours, trips, deadlines)', 'long'],
-    ['follow', 'Follow-ups', 'long'] ] }
+    ['follow', 'Follow-ups', 'long'],
+    ['scan', 'Polycam scan (last thing before you leave; stop any recording first)', 'one', ['Done', 'Not done']] ] }
 ];
 const FORM = KIND === 'survey' ? SURVEY_SECTIONS : SECTIONS;
 const roomGroup = (r) => (r === 'Kitchen' ? 'kitchen' : r ? 'bath' : '');
@@ -390,7 +390,7 @@ function chips(box, options, multi, value, onPick) {
   };
 }
 function answered(sec) { return sec.fields.filter(([k]) => { const v = current.answers[sec.id + '.' + k]; return Array.isArray(v) ? v.length : v; }).length; }
-function redrawSections() { const open = [...document.querySelectorAll('#cf-sections .cf-card.open h2')].map((h) => h.firstChild.textContent); drawSections(); document.querySelectorAll('#cf-sections .cf-card').forEach((c) => c.classList.toggle('open', open.includes(c.querySelector('h2').firstChild.textContent))); }
+function redrawSections() { const open = [...document.querySelectorAll('#cf-sections .cf-card.open h2')].map((h) => h.firstChild.textContent); drawSections(); document.querySelectorAll('#cf-sections .cf-card').forEach((c) => { const t = c.querySelector('h2').firstChild.textContent; c.classList.toggle('open', open.includes(t) || (t === 'Add-ons' && addonItems().length > 0)); }); }
 function drawNotes() {
   const n = current.notes, box = $('cf-notes');
   box.hidden = !n; if (!n) return;
@@ -400,10 +400,34 @@ function drawNotes() {
   if (n.summary) ps[i++].textContent = n.summary;
   if (n.family) ps[i++].textContent = n.family;
 }
+// Add-ons: small extras they ask for while you're there (a mantel, a kitchen faucet swap during a bathroom job).
+// Each item is saved as its own answer ("addon.<id>"), so items added on two phones both stay.
+const ADDON_PICKS = ['Mantel', 'Faucet swap', 'Light fixture', 'Ceiling fan', 'Shelving', 'Paint a room', 'Hardware swap', 'Door', 'Trim / molding', 'Outlet or switch'];
+const addonItems = () => Object.entries(current.answers).filter(([k, v]) => k.startsWith('addon.') && v && typeof v === 'object').sort((a, b) => (a[1].at < b[1].at ? -1 : 1));
+function drawAddons(wrap) {
+  const card = document.createElement('section'), items = addonItems();
+  card.className = 'cf-card cf-fold' + (items.length ? ' open' : '');
+  card.innerHTML = '<h2>Add-ons<span class="cf-count">' + (items.length ? items.length + ' item' + (items.length > 1 ? 's' : '') : '') + '</span></h2><div class="cf-body"><p class="cf-small">Small extras outside the main project. Tap one or type your own.</p><div class="cf-addons"></div><div class="cf-l">Add an item<div class="cf-chips"></div></div></div>';
+  card.querySelector('h2').onclick = () => card.classList.toggle('open');
+  const list = card.querySelector('.cf-addons');
+  items.forEach(([key, v]) => {
+    const row = document.createElement('div'); row.className = 'cf-addon';
+    row.innerHTML = '<label class="cf-l">What<input data-f="what"></label><label class="cf-l">Where<input data-f="where" placeholder="e.g. Living room, Kitchen"></label><label class="cf-l">Details<textarea data-f="notes" rows="2" placeholder="Size, finish, what they have now, anything they showed you"></textarea></label><button type="button" class="cf-del">Remove</button>';
+    row.querySelectorAll('[data-f]').forEach((inp) => { inp.value = v[inp.dataset.f] || ''; inp.addEventListener('input', () => setAns(key, { ...current.answers[key], [inp.dataset.f]: inp.value })); });
+    row.querySelector('.cf-del').onclick = () => { if (!confirm('Remove this add-on?')) return; setAns(key, ''); redrawSections(); };
+    list.appendChild(row);
+  });
+  const add = (what) => { setAns('addon.' + uid(), { what, where: '', notes: '', at: new Date().toISOString() }); redrawSections(); const ins = document.querySelectorAll('.cf-addon input[data-f="' + (what ? 'where' : 'what') + '"]'); if (ins.length) ins[ins.length - 1].focus(); };
+  const chipsBox = card.querySelector('.cf-chips');
+  const boxes = wrap.querySelectorAll(':scope > .cf-card');
+  chipsBox.innerHTML = ADDON_PICKS.map((o) => '<button type="button">' + esc(o) + '</button>').join('') + '<button type="button" data-other>+ Something else</button>';
+  chipsBox.onclick = (e) => { const b = e.target.closest('button'); if (b) add(b.hasAttribute('data-other') ? '' : b.textContent); };
+  if (boxes.length > 1) wrap.insertBefore(card, boxes[boxes.length - 1]); else wrap.appendChild(card);
+}
 function drawSections() {
   drawNotes();
   const wrap = $('cf-sections');
-  if (!current.room) { wrap.innerHTML = '<p class="cf-hint">Pick the room to see its questions.</p>'; return; }
+  if (!current.room) { wrap.innerHTML = '<p class="cf-hint">Pick the room to see its questions.</p>'; drawAddons(wrap); return; }
   wrap.innerHTML = '';
   FORM.filter((s) => showsFor(s, current.room)).forEach((s, i) => {
     const card = document.createElement('section'); card.className = 'cf-card cf-fold' + (i === 0 ? ' open' : '');
@@ -432,6 +456,7 @@ function drawSections() {
     if (fromRec) { const d = document.createElement('div'); d.className = 'cf-fromrec'; d.innerHTML = '<b>From the recording</b>'; d.append(fromRec); body.appendChild(d); }
     count(); wrap.appendChild(card);
   });
+  drawAddons(wrap);
 }
 
 // Photos

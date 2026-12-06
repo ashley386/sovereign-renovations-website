@@ -76,3 +76,9 @@ body.portal .pt-bar { position: static; }   /* only the sync bar stays pinned, t
 .cf-fromrec { background: #faf6ef; border-left: 3px solid var(--sr-gold); padding: 10px 12px; color: var(--sr-body); }
 .cf-fromrec b { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--sr-label); font-weight: 400; margin-bottom: 4px; }
 .cf-tag { font-size: 10px; letter-spacing: .1em; color: var(--sr-bronze); margin-left: 6px; }
+
+/* Add-ons */
+.cf-addons { display: grid; gap: 12px; }
+.cf-addon { display: grid; gap: 10px; border: 1px solid var(--sr-rule); padding: 12px; background: #fdfcf9; }
+.cf-addon .cf-del { justify-self: start; }
+@media (min-width: 640px) { .cf-addon { grid-template-columns: 1fr 1fr; } .cf-addon label:nth-child(3) { grid-column: 1 / -1; } }
