@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Consult visit | Sovereign Renovations</title>
+    <link rel="shortcut icon" type="image/x-icon" href="../assets/images/fav.png">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Jost:wght@300;400;500&family=Playfair+Display:ital@0;1&display=swap">
+    <link rel="stylesheet" href="../assets/css/sr-2026.css">
+    <link rel="stylesheet" href="portal.css">
+    <link rel="stylesheet" href="consult.css">
+    <link rel="manifest" href="/portal/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/portal/app/apple-touch-icon.png?v=2">
+    <meta name="theme-color" content="#f6f4ee">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Sovereign">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+</head>
+<body class="sr26 portal" data-auth="admin">
+    <header class="pt-bar">
+        <div class="sr-wrap pt-bar-in">
+            <a href="admin-home.html#leads" class="pt-logo"><img src="../assets/images/brand/seal-light.png" alt="Sovereign Renovations"></a>
+            <span class="pt-title">Consult visit</span>
+            <div class="pt-user"></div>
+        </div>
+    </header>
+    <div class="pt-demo" hidden></div>
+    <div class="cf-sync" id="cf-sync"><span id="cf-sync-t">Checking&hellip;</span><button type="button" id="cf-sync-now" hidden>Sync now</button></div>
+
+    <main class="cf-main">
+        <!-- List of visits saved on this phone -->
+        <section id="cf-list-view">
+            <div class="cf-head"><h1>Consult visits</h1><button type="button" class="sr-btn" id="cf-new">+ New visit</button></div>
+            <p class="cf-hint">Works with no signal. Everything saves on this phone as you go and uploads to the lead when you&rsquo;re back online.</p>
+            <ul class="cf-visits" id="cf-visits"></ul>
+        </section>
+
+        <!-- One visit -->
+        <form id="cf-form" hidden autocomplete="off" onsubmit="return false">
+            <div class="cf-head"><button type="button" class="cf-back" id="cf-back">&larr; Visits</button><span class="cf-saved" id="cf-saved"></span></div>
+
+            <section class="cf-card">
+                <h2>Visit</h2>
+                <label class="cf-l">Lead
+                    <select id="cf-lead"></select>
+                </label>
+                <div id="cf-newlead" class="cf-grid" hidden>
+                    <label class="cf-l">Name<input id="cf-nl-name" placeholder="First and last name"></label>
+                    <label class="cf-l">Phone<input id="cf-nl-phone" type="tel" inputmode="tel"></label>
+                    <label class="cf-l">Email<input id="cf-nl-email" type="email" inputmode="email"></label>
+                    <label class="cf-l">Address<input id="cf-nl-address"></label>
+                </div>
+                <label class="cf-l">Date of visit<input type="date" id="cf-date"></label>
+                <div class="cf-l">Room
+                    <div class="cf-chips" id="cf-room"></div>
+                </div>
+            </section>
+
+            <section class="cf-card cf-notes" id="cf-notes" hidden></section>
+            <div id="cf-sections"></div>
+
+            <section class="cf-card">
+                <h2>Recording</h2>
+                <p class="cf-small">Let them know you&rsquo;re recording. Keep this screen open while it records: locking the phone or switching apps stops it. Claude turns the recording into notes on this visit, usually within an hour after it syncs.</p>
+                <div class="cf-rec-btns"><button type="button" class="sr-btn" id="cf-rec">&#9679; Record</button><label class="cf-attach"><input type="file" accept="audio/*,.m4a,.mp3,.wav,.aac" id="cf-audio-in">Attach a recording</label></div>
+                <ul class="cf-recs" id="cf-recs"></ul>
+            </section>
+
+            <section class="cf-card">
+                <h2>Photos</h2>
+                <label class="cf-add-photo"><input type="file" accept="image/*" multiple id="cf-photo-in"><span>+ Add photos</span></label>
+                <div class="cf-photos" id="cf-photos"></div>
+            </section>
+
+            <div class="cf-done"><button type="button" class="sr-btn" id="cf-finish">Done</button><button type="button" class="cf-del" id="cf-delete">Delete this visit from this phone</button></div>
+        </form>
+    </main>
+    <script type="module" src="auth.js"></script>
+    <script type="module" src="consult.js"></script>
+</body>
+</html>

@@ -105,6 +105,7 @@
     if (l.status === 'signed') acts += '<button type="button" class="sr-btn" id="le-paid">Mark deposit paid</button>';
     if (l.status !== 'project') acts += '<a class="sr-btn ' + (l.status === 'paid' ? '' : 'ghost') + '" href="' + setupHref(l) + '">Turn into a project</a>';
     else if (l.project) acts += '<a class="sr-btn ghost" href="admin-project.html?project=' + encodeURIComponent(l.project) + '">Open project</a>';
+    acts += '<a class="sr-btn ghost" href="consult.html?lead=' + encodeURIComponent(l.id) + '">' + (l.consultForm ? 'Consult notes' : 'Consult form') + '</a>';
     acts += '<button type="button" class="sr-btn ghost" id="le-note">Add note</button>';
     $('le-acts').innerHTML = acts;
     if ($('le-paid')) $('le-paid').onclick = function () { setStatus('paid'); };

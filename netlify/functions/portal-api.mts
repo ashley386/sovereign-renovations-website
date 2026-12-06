@@ -17,6 +17,8 @@ const ADMIN_WRITE = [...CLIENT_WRITE, "boards", "dates", "visibility", "files", 
 // Fingerprint of the private key Claude uses to send QuickBooks estimates into a job's Design & Estimate page (the key itself is not stored here;
 // to replace it, generate a new key and put its SHA-256 here)
 const CLAUDE_IMPORT_SHA256 = "25906db6abbe84a9b2fa1a8a35b7d16e2e822fd34f221ccf1f76a2240f0b8f50"
+// Fingerprint of the private key Claude's hourly consult-notes check uses (reads consult recordings, adds summarized notes). Same rules as above.
+const CONSULT_NOTES_SHA256 = "7e34b932ea9c04cc2499fd8dec5b38bf17716c5862aee44103475e51c9ee4c28"
 const MAX_FILE = 5_500_000
 
 const store = () => getStore({ name: "portal", consistency: "strong" })
@@ -345,6 +347,52 @@ export default async (req: Request, context: Context) => {
     return json({ ok: true, id: lead.id })
   }
 
+  // Claude's hourly consult-notes check (header X-Claude-Key, checked against CONSULT_NOTES_SHA256):
+  //  GET claude-consult/pending                  -> leads with finished, fully uploaded recordings that don't have notes yet
+  //  GET claude-consult/audio/:lead/:rid/:n      -> one uploaded piece of a recording
+  //  PUT claude-consult/notes/:lead {from, summary, family, sections, fill} -> saves the notes; fills only questions nobody answered
+  if (parts[0] === "claude-consult") {
+    const given = req.headers.get("x-claude-key") || ""
+    const hash = given ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(given)))).map((x) => x.toString(16).padStart(2, "0")).join("") : ""
+    if (hash !== CONSULT_NOTES_SHA256) return json({ error: "forbidden" }, 403)
+    const leads = ((await store().get("leads", { type: "json" })) || []) as any[]
+    if (parts[1] === "pending" && req.method === "GET") {
+      const out = []
+      for (const l of leads.filter((x) => x.consultForm)) {
+        const c = (await store().get(`consult/${l.id}`, { type: "json" })) as any; if (!c) continue
+        const ready = (c.recordings || []).filter((r: any) => r.done && r.uploaded && r.parts > 0)
+        const done = new Set(c.notes?.from || [])
+        if (ready.length && ready.some((r: any) => !done.has(r.rid))) out.push({ lead: l.id, name: l.name || "", room: c.room, visitedAt: c.visitedAt, recordings: ready, answers: c.answers || {}, notes: c.notes || null })
+      }
+      return json({ pending: out })
+    }
+    if (parts[1] === "audio" && parts[2] && parts[3] && parts[4] && req.method === "GET") {
+      const got = await files().getWithMetadata(`lead-${clean(parts[2])}/au-${clean(parts[3])}-${Number(parts[4]) || 0}`, { type: "arrayBuffer" }); if (!got) return json({ error: "not-found" }, 404)
+      return new Response(got.data as ArrayBuffer, { headers: { "Content-Type": String((got.metadata as any)?.type || "audio/mp4"), "Cache-Control": "no-store" } })
+    }
+    if (parts[1] === "notes" && parts[2] && req.method === "PUT") {
+      const l = leads.find((x) => x.id === parts[2]); if (!l) return json({ error: "not-found" }, 404)
+      const c = (await store().get(`consult/${l.id}`, { type: "json" })) as any; if (!c) return json({ error: "no-consult" }, 404)
+      const b = (await req.json().catch(() => ({}))) as any, str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n), now = new Date().toISOString()
+      const sections: Record<string, string> = {}
+      for (const [k, v] of Object.entries(b.sections && typeof b.sections === "object" ? b.sections : {})) if (str(v, 4000)) sections[clean(k)] = str(v, 4000)
+      c.notes = { summary: str(b.summary, 6000), family: str(b.family, 3000), sections, from: [...new Set([...(c.notes?.from || []), ...(Array.isArray(b.from) ? b.from : []).map((x: unknown) => clean(String(x)))])], at: now }
+      const filled: string[] = []
+      c.answers = c.answers || {}; c.stamps = c.stamps || {}
+      for (const [k, v] of Object.entries(b.fill && typeof b.fill === "object" ? b.fill : {})) {
+        const key = String(k).slice(0, 60), cur = c.answers[key]
+        if (cur !== undefined && cur !== "" && !(Array.isArray(cur) && !cur.length)) continue   // never change what Ashley or Greg answered
+        const val = Array.isArray(v) ? v.slice(0, 20).map((x) => str(x, 200)).filter(Boolean) : str(v, 2000); if (!val || (Array.isArray(val) && !val.length)) continue
+        c.answers[key] = val; c.stamps[key] = now; filled.push(key)
+      }
+      c.fromRecording = [...new Set([...(c.fromRecording || []), ...filled])]
+      c.updatedAt = now; await store().setJSON(`consult/${l.id}`, c)
+      l.notes = [...(l.notes || []), { at: now, by: "Claude", text: "Consult notes added from the recording" }]; l.updatedAt = now; await store().setJSON("leads", leads)
+      return json({ ok: true, filled })
+    }
+    return json({ error: "method" }, 405)
+  }
+
   // POST /api/portal/estimate-import/:project  (header X-Claude-Key; only its SHA-256 is kept here) -> Claude fills a job's Design & Estimate lines
   // from its QuickBooks estimate. Creates a draft (never shares it). Won't replace lines the client has already seen unless force=true.
   if (parts[0] === "estimate-import" && parts[1] && req.method === "POST") {
@@ -429,6 +477,7 @@ export default async (req: Request, context: Context) => {
     if (!l) return json({ error: "not-found" }, 404)
     const page = ((await store().get(`leadpage/${l.id}`, { type: "json" })) || {}) as any
     if (req.method === "GET" && parts[2] === "img" && parts[3]) {
+      if (/^(cp|au)-/.test(clean(parts[3]))) return new Response("Not found", { status: 404 }) // consult photos and recordings are internal, never on the lead's page
       const got = await files().getWithMetadata(`lead-${l.id}/${clean(parts[3])}`, { type: "arrayBuffer" })
       if (!got) return new Response("Not found", { status: 404 })
       return new Response(got.data as ArrayBuffer, { headers: { "Content-Type": String((got.metadata as any)?.type || "image/jpeg"), "Cache-Control": "private, max-age=3600" } })
@@ -663,6 +712,66 @@ export default async (req: Request, context: Context) => {
         }
         return json({ ok: result.sent, ...result, lead: withNext(l) }, result.sent ? 200 : 502)
       }
+      // Consult form (admin, filled in on a phone at the visit, often offline and synced later):
+      // GET/PUT leads/:id/consult, POST leads/:id/consult-photo, GET leads/:id/consult-photo/:fid
+      if (parts[2] === "consult" && req.method === "GET") return json({ consult: (await store().get(`consult/${l.id}`, { type: "json" })) || null })
+      if (parts[2] === "consult" && req.method === "PUT") {
+        const b = await req.json().catch(() => null) as any; if (!b || typeof b !== "object") return json({ error: "bad-json" }, 400)
+        const raw = JSON.stringify(b.answers || {}); if (raw.length > 60_000) return json({ error: "too-large" }, 413)
+        const before = ((await store().get(`consult/${l.id}`, { type: "json" })) || null) as any
+        // Ashley and Greg may each fill in the same visit on their own phone (often offline), so merge question by question:
+        // each answer carries the time it was last changed, and the newer one wins. Photos from both phones are kept unless removed.
+        const sent = JSON.parse(raw) as Record<string, unknown>, sentStamps = (b.stamps && typeof b.stamps === "object" ? b.stamps : {}) as Record<string, string>
+        const fallback = String(b.updatedAt || new Date().toISOString())
+        const answers: Record<string, unknown> = { ...(before?.answers || {}) }, stamps: Record<string, string> = { ...(before?.stamps || {}) }
+        const newer = (k: string) => String(sentStamps[k] || fallback) >= String(stamps[k] || "")
+        for (const k of Object.keys(sent)) if (newer(k)) { answers[k] = sent[k]; stamps[k] = String(sentStamps[k] || fallback) }
+        let room = before?.room || "", visitedAt = before?.visitedAt || ""
+        if (b.room && newer("room")) { room = String(b.room).slice(0, 40); stamps.room = String(sentStamps.room || fallback) }
+        if (b.visitedAt && newer("date")) { visitedAt = String(b.visitedAt).slice(0, 40); stamps.date = String(sentStamps.date || fallback) }
+        const removed = [...new Set([...(before?.removed || []), ...(Array.isArray(b.removed) ? b.removed : []).map((x: unknown) => clean(String(x)))])].slice(-200)
+        const photos: { fid: string; name: string }[] = []
+        for (const p of [...(before?.photos || []), ...(Array.isArray(b.photos) ? b.photos : [])]) {
+          const fid = clean(String(p?.fid || "")); if (fid && !removed.includes(fid) && !photos.some((x) => x.fid === fid)) photos.push({ fid, name: String(p?.name || "").slice(0, 120) })
+        }
+        // Recordings: one entry per recording, from either phone; pieces only ever grow, and "done"/"uploaded" never go back
+        const recordings: any[] = (before?.recordings || []).map((r: any) => ({ ...r }))
+        for (const r of (Array.isArray(b.recordings) ? b.recordings : []).slice(0, 20)) {
+          const rid2 = clean(String(r?.rid || "")); if (!rid2) continue
+          const cur = recordings.find((x) => x.rid === rid2), n = Math.min(Number(r.parts) || 0, 400)
+          const next = { rid: rid2, name: String(r.name || "").slice(0, 120), mime: String(r.mime || "").slice(0, 60), seconds: Number(r.seconds) || 0, startedAt: String(r.startedAt || "").slice(0, 40),
+            consentAt: String(r.consentAt || "").slice(0, 40), parts: Math.max(n, cur?.parts || 0), done: !!r.done || !!cur?.done, uploaded: !!r.uploaded || !!cur?.uploaded, by: cur?.by || me.email }
+          if (cur) Object.assign(cur, next); else recordings.push(next)
+        }
+        const consult = { visitId: before?.visitId || String(b.visitId || "").slice(0, 40), room, answers, stamps, photos: photos.slice(0, 80), removed, visitedAt, recordings,
+          notes: before?.notes || null, fromRecording: before?.fromRecording || [],
+          by: me.email, people: [...new Set([...(before?.people || []), me.email])], updatedAt: new Date().toISOString(), firstSavedAt: before?.firstSavedAt || new Date().toISOString() }
+        if (JSON.stringify(answers).length > 120_000) return json({ error: "too-large" }, 413)
+        await store().setJSON(`consult/${l.id}`, consult)
+        if (!before) { l.notes = [...(l.notes || []), { at: consult.updatedAt, by: me.email, text: `Consult form filled in${consult.room ? ` (${consult.room.toLowerCase()})` : ""}` }]; l.consultForm = consult.updatedAt; l.updatedAt = consult.updatedAt; await store().setJSON("leads", leads) }
+        return json({ ok: true, consult })
+      }
+      if (parts[2] === "consult-photo" && req.method === "POST") {
+        const body = await req.arrayBuffer(); if (!body.byteLength) return json({ error: "empty" }, 400); if (body.byteLength > MAX_FILE) return json({ error: "too-large" }, 413)
+        const type = req.headers.get("content-type") || "image/jpeg"; if (!/^image\//.test(type)) return json({ error: "images-only" }, 415)
+        const fid = "cp-" + rid(); await files().set(`lead-${l.id}/${fid}`, body, { metadata: { type, name: decodeURIComponent(req.headers.get("x-file-name") || "photo") } })
+        return json({ ok: true, fid })
+      }
+      // Recordings upload in pieces (under 5 MB each): POST/GET leads/:id/consult-audio/:rid/:n
+      if (parts[2] === "consult-audio" && parts[3] && parts[4] !== undefined && req.method === "POST") {
+        const body = await req.arrayBuffer(); if (!body.byteLength) return json({ error: "empty" }, 400); if (body.byteLength > MAX_FILE) return json({ error: "too-large" }, 413)
+        const n = Number(parts[4]); if (!Number.isInteger(n) || n < 0 || n > 400) return json({ error: "bad-part" }, 400)
+        await files().set(`lead-${l.id}/au-${clean(parts[3])}-${n}`, body, { metadata: { type: req.headers.get("content-type") || "audio/mp4" } })
+        return json({ ok: true })
+      }
+      if (parts[2] === "consult-audio" && parts[3] && parts[4] !== undefined && req.method === "GET") {
+        const got = await files().getWithMetadata(`lead-${l.id}/au-${clean(parts[3])}-${Number(parts[4]) || 0}`, { type: "arrayBuffer" }); if (!got) return json({ error: "not-found" }, 404)
+        return new Response(got.data as ArrayBuffer, { headers: { "Content-Type": String((got.metadata as any)?.type || "audio/mp4"), "Cache-Control": "private, max-age=86400" } })
+      }
+      if (parts[2] === "consult-photo" && parts[3] && req.method === "GET") {
+        const got = await files().getWithMetadata(`lead-${l.id}/${clean(parts[3])}`, { type: "arrayBuffer" }); if (!got) return json({ error: "not-found" }, 404)
+        return new Response(got.data as ArrayBuffer, { headers: { "Content-Type": String((got.metadata as any)?.type || "image/jpeg"), "Cache-Control": "private, max-age=86400" } })
+      }
       return json({ error: "method" }, 405)
     }
     if (req.method === "PUT" && parts[1]) {
@@ -688,7 +797,7 @@ export default async (req: Request, context: Context) => {
       const gone = leads.find((x) => x.id === parts[1])
       const left = leads.filter((x) => x.id !== parts[1]); if (left.length === leads.length) return json({ error: "not-found" }, 404)
       if (gone?.pageKey) await store().delete(`leadkey/${gone.pageKey}`)
-      await store().delete(`leadpage/${parts[1]}`)
+      await store().delete(`leadpage/${parts[1]}`); await store().delete(`consult/${parts[1]}`)
       await store().setJSON("leads", left); return json({ ok: true })
     }
     return json({ error: "method" }, 405)
