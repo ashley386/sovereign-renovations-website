@@ -112,6 +112,53 @@ function findProductImage(html: string): string | null {
   return link ? link[1] : null
 }
 
+// Product info on a store's page, for filling in a board option: name, brand, model, price, a short description and the store.
+// Reads JSON-LD Product data first, then the og:/product: meta tags and the page title.
+type ProductInfo = { name?: string; brand?: string; model?: string; price?: number; description?: string; store?: string }
+function decodeEntities(s: string): string {
+  return s.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&amp;/g, "&")
+}
+function findProductInfo(html: string, pageUrl: string): ProductInfo {
+  const info: ProductInfo = {}
+  const clean = (v: unknown, max = 300) => { const s = decodeEntities(String(v ?? "")).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(); return s ? s.slice(0, max) : undefined }
+  const meta = (key: string) => {
+    for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+      const tag = m[0], k = /(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i.exec(tag), c = /content\s*=\s*["']([^"']*)["']/i.exec(tag)
+      if (k && c && k[1].toLowerCase() === key) return c[1]
+    }
+    return undefined
+  }
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const stack: any[] = [JSON.parse(m[1])]
+      while (stack.length) {
+        const n = stack.shift()
+        if (!n || typeof n !== "object") continue
+        if (Array.isArray(n)) { stack.push(...n); continue }
+        if (n["@graph"]) stack.push(n["@graph"])
+        const t = [].concat(n["@type"] || []).map(String)
+        if (!t.some((x) => /product/i.test(x))) continue
+        info.name ??= clean(n.name, 160)
+        info.brand ??= clean(typeof n.brand === "object" ? n.brand && n.brand.name : n.brand, 80)
+        info.model ??= clean(n.mpn || n.model || n.sku, 60)
+        info.description ??= clean(n.description, 300)
+        const offers = [].concat(n.offers || []) as any[]
+        for (const o of offers) {
+          const p = Number(o && (o.price ?? o.lowPrice ?? (o.priceSpecification && o.priceSpecification.price)))
+          if (p > 0 && info.price === undefined) info.price = Math.round(p * 100) / 100
+        }
+      }
+    } catch { /* not JSON */ }
+  }
+  info.name ??= clean(meta("og:title") || (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1], 160)
+  info.description ??= clean(meta("og:description") || meta("description"), 300)
+  if (info.price === undefined) { const p = Number(meta("product:price:amount") || meta("og:price:amount") || meta("price")); if (p > 0) info.price = Math.round(p * 100) / 100 }
+  let host = ""; try { host = new URL(pageUrl).hostname.replace(/^www\./, "") } catch { /* keep blank */ }
+  const stores: Record<string, string> = { "lowes.com": "Lowe's", "homedepot.com": "Home Depot", "amazon.com": "Amazon", "fergusonhome.com": "Ferguson", "build.com": "Build.com", "wayfair.com": "Wayfair", "rejuvenation.com": "Rejuvenation", "potterybarn.com": "Pottery Barn" }
+  info.store = stores[host] || clean(meta("og:site_name"), 60) || host || undefined
+  return info
+}
+
 // Fingerprint of the contract terms, saved with the signature so any later change is detectable.
 async function fingerprint(v: unknown) {
   const data = new TextEncoder().encode(JSON.stringify(v))
@@ -567,18 +614,20 @@ export default async (req: Request, context: Context) => {
     const page = safeUrl(String(url || ""))
     if (!page) return json({ error: "bad-url" }, 400)
     const UA = { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36", Accept: "text/html,application/xhtml+xml,image/*;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9" }
-    let img: URL | null = null
+    let img: URL | null = null, info: ProductInfo = {}
     const direct = await fetch(page.href, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(12000) }).catch(() => null)
     if (!direct || !direct.ok) return json({ error: "page-blocked", status: direct ? direct.status : 0 }, 502)
     if ((direct.headers.get("content-type") || "").startsWith("image/")) img = page
     else {
       const html = (await direct.text()).slice(0, 2_000_000)
+      info = findProductInfo(html, direct.url || page.href)
       const found = findProductImage(html)
       if (found) { try { img = safeUrl(new URL(found.replace(/&amp;/g, "&"), direct.url || page.href).href) } catch { img = null } }
     }
-    if (!img) return json({ error: "no-photo-on-page" }, 404)
+    // No photo on the page: still send back the product info so the option's name, price and store fill in.
+    if (!img) return info.name ? json({ ok: true, url: null, info, photoError: "no-photo-on-page" }) : json({ error: "no-photo-on-page" }, 404)
     const r = await fetch(img.href, { headers: { ...UA, Referer: page.href }, signal: AbortSignal.timeout(12000) }).catch(() => null)
-    if (!r || !r.ok) return json({ error: "photo-blocked", status: r ? r.status : 0 }, 502)
+    if (!r || !r.ok) return info.name ? json({ ok: true, url: null, info, photoError: "photo-blocked" }) : json({ error: "photo-blocked", status: r ? r.status : 0 }, 502)
     const buf = await r.arrayBuffer()
     if (!buf.byteLength || buf.byteLength > MAX_FILE) return json({ error: "size", size: buf.byteLength }, 400)
     const b = new Uint8Array(buf.slice(0, 12))
@@ -586,7 +635,7 @@ export default async (req: Request, context: Context) => {
     if (!type) return json({ error: "not-an-image" }, 400)
     const fid = rid()
     await files().set(`libimg/${fid}`, buf, { metadata: { type, from: page.href.slice(0, 300), at: new Date().toISOString() } })
-    return json({ ok: true, url: `/api/portal/libimg/${fid}`, type, size: buf.byteLength })
+    return json({ ok: true, url: `/api/portal/libimg/${fid}`, type, size: buf.byteLength, info })
   }
 
   // GET /api/portal/me  (also tells Ashley the first time a client signs in)

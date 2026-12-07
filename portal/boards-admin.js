@@ -151,7 +151,7 @@
     var photo = o.photo ? '#fff url(' + o.photo + ') center/contain no-repeat' : (o.bg || '#f3efe7');
     d.innerHTML =
       '<div class="ab-photo-col"><label class="ab-photo" style="background:' + esc(photo) + '"><input type="file" accept="image/*"><span>' + (o.photo || o.bg ? 'Replace photo' : '+ Upload photo') + '</span></label>' +
-        '<button type="button" class="ab-fromlink">Get photo from link</button></div>' +
+        '<button type="button" class="ab-fromlink">Get photo &amp; info from link</button></div>' +
       '<div class="ab-opt-fields">' +
         '<div class="ab-opt-top"><span class="pt-opt-letter">Option ' + esc(o.letter) + (pick && pick.id === o.id ? ' &middot; <b>client&#39;s choice</b>' : '') + '</span><button type="button" class="ab-x" title="Remove option">Remove</button></div>' +
         '<label>Name<input type="text" data-o="name" value="' + esc(o.name) + '"></label>' +
@@ -173,17 +173,37 @@
     d._getPhoto = function () {
       var lab = d.querySelector('.ab-photo span'), link = (o.link || '').trim();
       if (!/^https:\/\//.test(link)) { lab.textContent = 'Add a product link first'; return Promise.resolve(false); }
-      lab.textContent = 'Getting photo…';
+      lab.textContent = 'Getting photo & info…';
       return fetch('/api/portal/libimg/from-link', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: link }) })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || 'failed'); return j.url; }); })
-        .then(function (url) { o.photo = url; d.querySelector('.ab-photo').style.background = '#fff url(' + url + ') center/contain no-repeat'; lab.textContent = 'Replace photo'; save(); return true; })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok || !(j.url || j.info)) throw new Error(j.error || 'failed'); return j; }); })
+        .then(function (j) {
+          fillInfo(j.info);
+          if (j.url) { o.photo = j.url; d.querySelector('.ab-photo').style.background = '#fff url(' + j.url + ') center/contain no-repeat'; lab.textContent = 'Replace photo'; }
+          else lab.textContent = o.photo ? 'Replace photo' : 'No photo on that page – upload one';
+          save(); return !!j.url;
+        })
         .catch(function () { lab.textContent = o.photo ? 'Replace photo' : 'Store blocked it – upload a photo'; return false; });
     };
+    // Fill the option's empty fields from the store page: name, details (brand, model, description), store and price.
+    // Anything already typed in is left alone.
+    function fillInfo(info) {
+      if (!info) return;
+      var set = function (k, v) { if (v === undefined || v === null || v === '') return; o[k] = v; var el = d.querySelector('[data-o="' + k + '"]'); if (el) el.value = v; };
+      if (!(o.name || '').trim()) set('name', info.name);
+      if (!(o.details || '').trim()) {
+        var bits = [info.brand && info.model ? info.brand + ' ' + info.model : info.brand || (info.model ? 'Model ' + info.model : '')].filter(Boolean);
+        if (info.description) bits.push(info.description.length > 180 ? info.description.slice(0, 177).replace(/\s+\S*$/, '') + '…' : info.description);
+        set('details', bits.join('. '));
+      }
+      if (!(o.vendor || '').trim()) set('vendor', info.store);
+      if (!(Number(o.cost) > 0) && info.price > 0) set('cost', info.price);
+      d._calc();
+    }
     d.querySelector('.ab-fromlink').onclick = function () { d._getPhoto(); };
     var linkIn = d.querySelector('[data-o="link"]'), openA = d.querySelector('.ab-open');
     function linkBtn() { var v = (linkIn.value || '').trim(), ok = /^https?:\/\/\S+$/i.test(v); openA.hidden = !ok; if (ok) openA.href = v; else openA.removeAttribute('href'); }
     linkIn.addEventListener('input', linkBtn); linkBtn();
-    d.querySelector('[data-o="link"]').addEventListener('change', function () { if (!o.photo && /^https:\/\//.test(o.link || '')) d._getPhoto(); });
+    d.querySelector('[data-o="link"]').addEventListener('change', function () { if ((!o.photo || !(o.name || '').trim() || !(Number(o.cost) > 0)) && /^https:\/\//.test(o.link || '')) d._getPhoto(); });
     d.querySelector('.ab-x').onclick = function () {
       if (pick && pick.id === o.id && !confirm('The client chose this option. Remove it anyway?')) return;
       b.options = b.options.filter(function (x) { return x !== o; }); letters(b); save(); editor(); side();
