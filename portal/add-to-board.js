@@ -198,6 +198,8 @@
       msg('Added as Option ' + r.o.letter + ' on <b>' + esc(r.b.name) + '</b>' + (r.url ? '' : ' (the store blocked the photo, so upload one on the board)') +
         '. <a href="admin-boards.html?project=' + encodeURIComponent(p.id) + '#' + encodeURIComponent(r.b.id) + '">Open the board &rarr;</a>', 'ok');
       btn.textContent = 'Added'; boards = []; loadBoards();
+      // Done: close this tab and go back to the store page (the bookmark opened it, so the browser allows closing it).
+      setTimeout(function () { window.close(); }, 1500);
     }).catch(function (e) {
       btn.disabled = false;
       msg(String(e && e.message) === 'section-gone' ? 'That section was just removed. Pick another.' : 'That didn’t save. Check your connection and try again.', 'err');
