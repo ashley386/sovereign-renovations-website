@@ -39,8 +39,7 @@
           '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? '+' + money(up) + (b.addon ? ' &middot; not in original estimate' : ' over budget') : 'In budget') + '</span></div></label>';
       }).join('') + '</div>' +
       (locked ? '<p class="pt-lock">&#128274; This selection is locked because it&rsquo;s been ordered. If something needs to change, <a href="index.html#message">message us</a>.</p>'
-        : '<div class="pt-clear-row"><button type="button" class="pt-clear" data-board="' + esc(b.id) + '" hidden>Clear my choice</button></div>') +
-      (locked ? '' : suggestHTML(b)) +
+        : '<div class="pt-sel-foot">' + suggestHTML(b) + '<button type="button" class="sr-btn ghost pt-clear" data-board="' + esc(b.id) + '">Clear selection</button></div>') +
       (opts.some(function (o) { return upgrade(b, o) > 0; }) ? '<p class="pt-board-fine">Choosing an option saves your selection. ' + (b.addon ? 'This wasn&rsquo;t in your original estimate, so choosing an option approves its price as a change order.' : 'Choosing an option that&rsquo;s over budget approves the amount over as a change order.') + ' You can change or clear it until we order.</p>' : '') +
       '</section>';
   }
@@ -84,6 +83,9 @@
     '.pt-opt-link:hover span{opacity:1;text-decoration:underline}' +
     '.pt-soon{opacity:.85;background:#faf8f3}.pt-soon .pt-count{font-style:italic}' +
     '.pt-sg-ok{margin-left:10px;color:#3f6b3a;font-size:14px}' +
+    '.pt-sel-foot{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px;margin-top:22px;border-top:1px solid var(--sr-rule,#e4ded3);padding-top:16px}' +
+    '.pt-sel-foot .pt-suggest{flex:1 1 320px;margin:0;border:0;padding:0}.pt-sel-foot .pt-clear{flex:0 0 auto;padding:8px 16px;font-size:14px;background:transparent;border:1px solid #8a6a3c;color:#8a6a3c;text-decoration:none;cursor:pointer}' +
+    '.pt-sel-foot .pt-clear:disabled{opacity:.4;cursor:default}' +
     '.pt-clear-row{margin-top:12px}.pt-clear{background:none;border:0;padding:0;font:inherit;font-size:14px;color:#8a6a3c;text-decoration:underline;cursor:pointer}';
   document.head.appendChild(st);
   var groups = [];

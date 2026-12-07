@@ -39,7 +39,8 @@
         var saved = {}; try { saved = JSON.parse(localStorage.getItem('sr-portal-up') || '{}'); } catch (e) {}
         dash.textContent = '+' + money(saved.total || 0);
     }
-    function clears() { document.querySelectorAll('.pt-clear').forEach(function (c) { c.hidden = choices[c.dataset.board] === undefined; }); }
+    // "Clear selection" stays in place next to "Send me a link", and is greyed out until something on that section is chosen.
+    function clears() { document.querySelectorAll('.pt-clear').forEach(function (c) { c.hidden = false; c.disabled = choices[c.dataset.board] === undefined; }); }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(choices)); localStorage.setItem('sr-portal-choice-dates', JSON.stringify(when)); } catch (e) {} }
     function calc() {
         var total = 0, items = [], cos = [];
