@@ -989,7 +989,8 @@ export default async (req: Request, context: Context) => {
       const m = r.metadata as { name?: string; type?: string }
       return new Response(r.data, { headers: {
         "Content-Type": m.type || "application/octet-stream",
-        "Content-Disposition": `inline; filename="${String(m.name || "file").replace(/"/g, "")}"`,
+        // Header values must be plain ASCII: a Mac screenshot name has a special space before AM/PM that broke this (500).
+        "Content-Disposition": `inline; filename="${String(m.name || "file").replace(/[^\x20-\x7e]/g, " ").replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(String(m.name || "file"))}`,
         "Cache-Control": "private, max-age=3600",
       } })
     }
