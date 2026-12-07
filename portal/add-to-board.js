@@ -6,7 +6,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var STORES = { 'lowes.com': "Lowe's", 'homedepot.com': 'Home Depot', 'amazon.com': 'Amazon', 'fergusonhome.com': 'Ferguson', 'ferguson.com': 'Ferguson', 'build.com': 'Build.com',
     'wayfair.com': 'Wayfair', 'rejuvenation.com': 'Rejuvenation', 'potterybarn.com': 'Pottery Barn', 'westelm.com': 'West Elm', 'target.com': 'Target', 'walmart.com': 'Walmart',
-    'lumens.com': 'Lumens', 'lightsonline.com': 'Lights Online', 'menards.com': 'Menards', 'kohler.com': 'Kohler', 'deltafaucet.com': 'Delta', 'msisurfaces.com': 'MSI', 'tileshop.com': 'The Tile Shop' };
+    'lumens.com': 'Lumens', 'birchlane.com': 'Birch Lane', 'jossandmain.com': 'Joss & Main', 'allmodern.com': 'AllModern', 'perigold.com': 'Perigold', 'potterybarnkids.com': 'Pottery Barn Kids', 'crateandbarrel.com': 'Crate & Barrel', 'shadesoflight.com': 'Shades of Light', 'schoolhouse.com': 'Schoolhouse', 'visualcomfort.com': 'Visual Comfort', 'signaturehardware.com': 'Signature Hardware', 'amazon.ca': 'Amazon', 'lightsonline.com': 'Lights Online', 'menards.com': 'Menards', 'kohler.com': 'Kohler', 'deltafaucet.com': 'Delta', 'msisurfaces.com': 'MSI', 'tileshop.com': 'The Tile Shop' };
   var NEW = '__new__';
 
   // The bookmark itself: runs on the store page, collects the product, opens this page.
@@ -16,10 +16,15 @@
     "while(ps.length){var n=ps.shift();if(!n||typeof n!='object')continue;if(Array.isArray(n)){ps=ps.concat(n);continue}if(n['@graph'])ps.push(n['@graph']);if(!/product/i.test([].concat(n['@type']||[]).join(' ')))continue;" +
     "r.name=r.name||n.name;var b=n.brand;r.brand=r.brand||(b&&(b.name||b))||'';r.model=r.model||n.mpn||n.model||'';r.sku=r.sku||n.sku||'';r.desc=r.desc||n.description||'';var im=n.image;im=Array.isArray(im)?im[0]:im;r.img=r.img||(im&&(im.url||im.contentUrl||im))||'';" +
     "[].concat(n.offers||[]).forEach(function(o){var p=o&&(o.price||o.lowPrice||(o.priceSpecification&&o.priceSpecification.price));if(p&&!r.price)r.price=+String(p).replace(/[^0-9.]/g,'')})}" +
-    "var t=q('#productTitle');r.name=(t&&t.innerText)||r.name||m('og:title')||d.title;" +
-    "if(!r.price){var pe=q('#corePrice_feature_div .a-offscreen,.a-price .a-offscreen,[data-testid=\"product-price\"],[itemprop=price],.price');var x=pe?(pe.getAttribute('content')||pe.innerText):m('product:price:amount');var mm=String(x||'').replace(/,/g,'').match(/[0-9]+(\\.[0-9]+)?/);if(mm)r.price=+mm[0]}" +
+    "var t=q('#productTitle');var h=q('h1');r.name=(t&&t.innerText)||r.name||(h&&h.innerText)||String(m('og:title')||d.title).replace(/\\s*(&|and)\\s*Reviews\\b.*$/i,'').replace(/\\s*[|:]\\s*[^|:]*$/,'');" +
+    // Price when the page has no product data: the store's own price element (Amazon, Wayfair/Birch Lane, Home Depot, others),
+    // skipping crossed-out "was" prices and monthly-payment offers.
+    "if(!r.price){var mp=m('product:price:amount')||m('og:price:amount');if(+mp>0)r.price=+mp}" +
+    "if(!r.price){var els=d.querySelectorAll('#corePrice_feature_div .a-offscreen,.a-price .a-offscreen,[data-test-id*=leadPrice],[data-testid*=leadPrice],[data-test-id=PriceDisplay],[data-testid=price-format],[data-testid=product-price],[itemprop=price],[data-test-id*=rice],[data-testid*=rice],[class*=price i],[id*=price i]');" +
+    "for(var i=0;i<els.length&&!r.price;i++){var e=els[i],tag=(e.className+' '+(e.id||'')+' '+(e.getAttribute('data-test-id')||'')+' '+(e.getAttribute('data-testid')||''));if(/strike|was|old|compare|regular|financ|klarna|afterpay|month|save|range/i.test(tag)||e.closest('s,del,strike'))continue;" +
+    "var x=String(e.getAttribute('content')||e.innerText||'').replace(/,/g,'').replace(/\\$\\s+/,'$');var mm=x.match(/\\$?([0-9]+(\\.[0-9]{1,2})?)/);if(mm&&+mm[1]>0&&/\\$|^[0-9.]+$/.test(x.trim()))r.price=+mm[1]}}" +
     "var li=q('#landingImage');r.img=(li&&(li.getAttribute('data-old-hires')||li.src))||r.img||m('og:image')||m('twitter:image')||'';r.desc=r.desc||m('og:description')||m('description')||'';r.store=location.hostname.replace(/^www\\./,'');" +
-    "if(!r.model){var mt=(d.body.innerText||'').match(/Model\\s*(?:#|No\\.?|Number:?)\\s*([A-Z0-9][A-Z0-9._\\/-]{2,30})/i);r.model=mt?mt[1]:r.sku}delete r.sku;if(r.desc&&r.name&&r.name.indexOf(r.desc.slice(0,40))>-1)r.desc='';" +
+    "if(!r.model){var mt=(d.body.innerText||'').match(/Model\\s*(?:#|No\\.?|Number:?)\\s*([A-Z0-9][A-Z0-9._\\/-]{2,30})/i);r.model=mt?mt[1]:r.sku}delete r.sku;if(r.desc&&r.name&&r.name.indexOf(r.desc.slice(0,40))>-1)r.desc='';if(/^(shop|buy)\\b|free shipping|reviews|order now|great deals/i.test(r.desc||''))r.desc='';" +
     "var dx=d.createElement('textarea');['name','brand','model','desc'].forEach(function(k){if(r[k]){dx.innerHTML=String(r[k]);r[k]=dx.value}if(r[k])r[k]=String(r[k]).replace(/\\s+/g,' ').trim().slice(0,k=='desc'?240:160)});" +
     "window.open('" + location.origin + "/portal/add-to-board.html#p='+encodeURIComponent(JSON.stringify(r)),'_blank')})();";
   var bm = $('atb-bm'); if (bm) { bm.href = 'javascript:' + encodeURIComponent(BM); bm.onclick = function (e) { e.preventDefault(); alert('Drag this button to your bookmarks bar, then click it while you’re on a product page.'); }; }
