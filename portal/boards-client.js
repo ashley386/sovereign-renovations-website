@@ -104,12 +104,10 @@
     return '<a href="#' + slug(g) + '"' + (i ? '' : ' class="on"') + '>' + esc(g) + ' <b>' + show.filter(function (b) { return (b.group || 'Selections') === g; }).length + '</b></a>';
   }).join('') + (soon.length ? '<a href="#g-coming-soon">Coming soon <b>' + soon.length + '</b></a>' : '') : '';
 
-  // An admin previewing sees exactly what the client sees, but can't choose for her.
+  // An admin previewing sees what the client sees and can choose or clear on the client's behalf (it saves for the client).
   document.addEventListener('sr-portal-ready', function () {
     var P = window.SRPortal; if (!P || !P.me || P.me.role !== 'admin') return;
-    main.querySelectorAll('.pt-option input').forEach(function (i) { i.disabled = true; });
-    main.querySelectorAll('.pt-clear').forEach(function (c) { c.remove(); });
-    var n = document.createElement('p'); n.className = 'pt-admin-note'; n.innerHTML = 'You&rsquo;re previewing as the client. Choices are theirs to make, so options can&rsquo;t be picked here.';
+    var n = document.createElement('p'); n.className = 'pt-admin-note'; n.innerHTML = 'You&rsquo;re viewing as the client. Anything you choose or clear here saves for them, just as if they did it.';
     main.insertBefore(n, main.firstChild);
   });
 })();
