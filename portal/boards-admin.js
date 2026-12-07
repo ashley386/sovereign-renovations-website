@@ -33,6 +33,7 @@
   /* ---------- side list ---------- */
   function status(b) {
     if (b.hidden) return '<i class="st draft">Hidden</i>';
+    if (b.status === 'soon') return '<i class="st wait">Coming soon</i>';
     if (b.status !== 'sent') return '<i class="st draft">Draft</i>';
     var o = chosen(b); if (!o) return '<i class="st wait">Waiting</i>';
     var up = over(b, o); return up ? '<i class="st up">+' + money(up) + ' over</i>' : '<i class="st ok">Chose ' + esc(o.letter) + '</i>';
@@ -77,7 +78,7 @@
     var b = cur, o = chosen(b), d = choiceDates()[b.id];
     main.innerHTML =
       '<section class="ab-card"><div class="ab-card-head"><h2>' + esc(b.name || 'Untitled board') + '</h2><div class="ab-status">' +
-        (b.hidden ? '<span class="st draft">Hidden &middot; client can&rsquo;t see this</span>' : b.status === 'sent' ? (o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Client chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on client</span>') : '<span class="st draft">Draft &middot; client can&rsquo;t see this yet</span>') +
+        (b.hidden ? '<span class="st draft">Hidden &middot; client can&rsquo;t see this</span>' : b.status === 'soon' ? '<span class="st wait">Coming soon &middot; the client sees this section, but no options yet</span>' : b.status === 'sent' ? (o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Client chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on client</span>') : '<span class="st draft">Draft &middot; client can&rsquo;t see this yet</span>') +
       '</div></div>' + lockHTML(b) + '<div class="ab-fields">' +
         '<label>Board name<input type="text" data-f="name" value="' + esc(b.name) + '"></label>' +
         '<label>Category<select data-f="group">' + GROUPS.map(function (g) { return '<option' + (g === b.group ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
@@ -97,9 +98,10 @@
         '<button class="sr-btn ghost" type="button" id="ab-del">Delete board</button>' +
         '<button class="sr-btn ghost" type="button" id="ab-hide">' + (b.hidden ? 'Unhide board' : 'Hide board') + '</button>' +
         '<a class="sr-btn ghost" href="selections.html#' + b.id + '">Preview as client</a>' +
+        (b.status === 'soon' ? '<button class="sr-btn ghost" type="button" id="ab-unsend">Take off Coming soon</button>' : b.status !== 'sent' ? '<button class="sr-btn ghost" type="button" id="ab-soon">Show as Coming soon</button>' : '') +
         (b.status === 'sent' ? '<button class="sr-btn ghost" type="button" id="ab-unsend">Hide from client</button>' : '<button class="sr-btn" type="button" id="ab-send">Show to client&hellip;</button>') +
       '</div></div>' +
-      '<p class="ab-sendnote">&ldquo;Show to client&rdquo; makes the board appear in their portal, then shows you the email to them. Nothing is emailed unless you click Send.</p>';
+      '<p class="ab-sendnote">&ldquo;Show to client&rdquo; makes the board appear in their portal, then shows you the email to them. Nothing is emailed unless you click Send. &ldquo;Show as Coming soon&rdquo; lists the section in their portal under Coming soon, with its note but no options, until you show it to them.</p>';
     (b.options || []).forEach(optRow);
     var lk = $('ab-lock'); if (lk) lk.onchange = function () {
       var want = lk.checked, auto = ordered(b);
@@ -144,6 +146,8 @@
       if (cur) history.replaceState(null, '', '#' + cur.id);
     };
     var u = $('ab-unsend'); if (u) u.onclick = function () { b.status = 'draft'; save(true); side(); editor(); };
+    // Coming soon: the client sees the section's name and note, no options, so they know it's on the way.
+    var sn = $('ab-soon'); if (sn) sn.onclick = function () { b.status = 'soon'; delete b.hidden; save(true); side(); editor(); };
   }
 
   function optRow(o) {

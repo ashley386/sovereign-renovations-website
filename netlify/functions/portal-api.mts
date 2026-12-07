@@ -59,6 +59,9 @@ function lockedBoards(boards: unknown, orders: any): Set<string> {
 function boardsForClient(boards: unknown, orders?: any): unknown[] {
   if (!Array.isArray(boards)) return []
   const locked = lockedBoards(boards, orders)
+  // "Coming soon" sections go to the client by name and note only, so they know they're on the way.
+  const soon = (boards as Board[]).filter((b) => b && b.status === "soon" && !(b as any).hidden)
+    .map((b) => ({ id: b.id, name: b.name || "", group: b.group || "", note: b.note || "", soon: true, options: [] }))
   return (boards as Board[]).filter((b) => b && b.status === "sent").map((b) => ({
     id: b.id, name: b.name || "", group: b.group || "", due: b.due || "", note: b.note || "", locked: locked.has(b.id),
     range: b.showRange ? b.range || "" : "", addon: b.addon === true,
@@ -72,7 +75,7 @@ function boardsForClient(boards: unknown, orders?: any): unknown[] {
       const link = /^https?:\/\//i.test(String(o.link || "").trim()) ? String(o.link).trim() : ""
       return { id: o.id, letter: o.letter || "", name: o.name || "", details: o.details || "", photo: o.photo || "", bg: o.bg || "", link, upgrade: over }
     }),
-  }))
+  }) as unknown).concat(soon)
 }
 
 // Only public https web addresses (no IPs, localhost or internal names) for the photo-from-link reader.

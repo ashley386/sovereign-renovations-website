@@ -14,9 +14,12 @@
     if (b.addon) return Math.round(price);
     return l > 0 ? Math.max(0, Math.round(price - l)) : 0;
   }
-  var show = boards.filter(function (b) { return b.status === undefined || b.status === 'sent' || b.status === 'draft'; });
+  // "Coming soon" sections: the client sees the name and note, no options yet. The server sends them as soon:true with no options.
+  function isSoon(b) { return b.soon === true || b.status === 'soon'; }
+  var soon = boards.filter(function (b) { return isSoon(b) && !b.hidden; });
+  var show = boards.filter(function (b) { return !isSoon(b) && (b.status === undefined || b.status === 'sent' || b.status === 'draft'); });
 
-  if (!show.length) {
+  if (!show.length && !soon.length) {
     main.innerHTML = '<section class="pt-card"><h2>Nothing to choose yet</h2><p>Your selection boards will show up here as Ashley gets them ready. Each one lets you compare options and pick your favorite.</p></section>';
     return;
   }
@@ -52,6 +55,7 @@
     '.pt-opt-link{display:flex;align-items:flex-end;justify-content:flex-end;text-decoration:none;cursor:pointer}' +
     '.pt-opt-link span{margin:8px;background:rgba(255,255,255,.92);color:#2b2620;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;opacity:.85}' +
     '.pt-opt-link:hover span{opacity:1;text-decoration:underline}' +
+    '.pt-soon{opacity:.85;background:#faf8f3}.pt-soon .pt-count{font-style:italic}' +
     '.pt-clear-row{margin-top:12px}.pt-clear{background:none;border:0;padding:0;font:inherit;font-size:14px;color:#8a6a3c;text-decoration:underline;cursor:pointer}';
   document.head.appendChild(st);
   var groups = [];
@@ -59,12 +63,16 @@
   function slug(g) { return 'g-' + g.toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
   main.innerHTML = groups.map(function (g) {
     return '<h2 class="pt-group" id="' + slug(g) + '">' + esc(g) + '</h2>' + show.filter(function (b) { return (b.group || 'Selections') === g; }).map(board).join('');
-  }).join('');
+  }).join('') + (soon.length ? '<h2 class="pt-group" id="g-coming-soon">Coming soon</h2>' + soon.map(function (b) {
+    return '<section class="pt-card pt-sel-board pt-soon" id="' + esc(b.id) + '"><div class="pt-card-head"><div><span class="sr-label">' + esc(b.group || 'Selection') + '</span><h2>' + esc(b.name) + '</h2></div>' +
+      '<span class="pt-count">Options coming soon</span></div>' +
+      (b.note ? '<p class="pt-board-note">' + esc(b.note) + '</p>' : '<p class="pt-board-note">We&rsquo;re putting your options together for this one. You&rsquo;ll get a note when it&rsquo;s ready to choose.</p>') + '</section>';
+  }).join('') : '');
   main.querySelectorAll('.pt-sel-board[data-locked] .pt-option input').forEach(function (i) { i.disabled = true; });
   var tabs = document.getElementById('pt-tabs');
-  if (tabs) tabs.innerHTML = groups.length > 1 ? groups.map(function (g, i) {
+  if (tabs) tabs.innerHTML = groups.length + (soon.length ? 1 : 0) > 1 ? groups.map(function (g, i) {
     return '<a href="#' + slug(g) + '"' + (i ? '' : ' class="on"') + '>' + esc(g) + ' <b>' + show.filter(function (b) { return (b.group || 'Selections') === g; }).length + '</b></a>';
-  }).join('') : '';
+  }).join('') + (soon.length ? '<a href="#g-coming-soon">Coming soon <b>' + soon.length + '</b></a>' : '') : '';
 
   // An admin previewing sees exactly what the client sees, but can't choose for her.
   document.addEventListener('sr-portal-ready', function () {
