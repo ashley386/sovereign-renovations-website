@@ -81,6 +81,7 @@
       '</div></div>' + lockHTML(b) + '<div class="ab-fields">' +
         '<label>Board name<input type="text" data-f="name" value="' + esc(b.name) + '"></label>' +
         '<label>Category<select data-f="group">' + GROUPS.map(function (g) { return '<option' + (g === b.group ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
+        '<label>Room (optional)<input type="text" data-f="room" placeholder="Leave blank for the main room" value="' + esc(b.room || '') + '"></label>' +
         '<label>Due date<input type="date" data-f="due" value="' + esc(b.due) + '"></label>' +
         '<label>Allowance or estimate limit ($)<input type="number" min="0" data-f="limit" value="' + esc(b.limit) + '"><small>Options that cost more than this show the client how much over budget they are. Leave blank if it&rsquo;s all included.</small></label>' +
         '<label class="chk wide"><input type="checkbox" data-f="addon"' + (b.addon ? ' checked' : '') + '> Not in the original estimate (add-on): the client sees each option&rsquo;s full price marked &ldquo;not in original estimate&rdquo; instead of over budget</label>' +

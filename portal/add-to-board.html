@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Add to a selection board | Sovereign Renovations</title>
+    <link rel="shortcut icon" type="image/x-icon" href="../assets/images/fav.png">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Jost:wght@300;400;500&family=Playfair+Display:ital@0;1&display=swap">
+    <link rel="stylesheet" href="../assets/css/sr-2026.css">
+    <link rel="stylesheet" href="portal.css">
+    <link rel="stylesheet" href="admin-pages.css">
+    <style>
+        .atb{max-width:860px;margin:28px auto 60px}
+        .atb h1{margin:4px 0 18px}
+        .atb-card{background:#fff;border:1px solid #e4ded3;padding:22px;display:grid;grid-template-columns:220px 1fr;gap:24px}
+        .atb-img{width:220px;height:220px;background:#f6f4ee center/contain no-repeat;border:1px solid #eee}
+        .atb label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#7a7268;margin:0 0 12px}
+        .atb input,.atb select,.atb textarea{display:block;width:100%;margin-top:5px;padding:9px 10px;border:1px solid #d8d1c5;font:inherit;font-size:15px;letter-spacing:0;text-transform:none;color:#2f2a25;background:#fff;box-sizing:border-box}
+        .atb textarea{min-height:76px;resize:vertical}
+        .atb-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+        .atb-where{background:#fff;border:1px solid #e4ded3;padding:22px;margin-top:18px}
+        .atb-where h2{font-size:20px;margin:0 0 14px}
+        .atb-new{margin-top:-6px}
+        .atb-go{display:flex;gap:14px;align-items:center;margin-top:8px;flex-wrap:wrap}
+        .atb-msg{font-size:15px}.atb-msg.err{color:#a33a2a}.atb-msg.ok{color:#3f6b3a}
+        .atb-empty{background:#fff;border:1px solid #e4ded3;padding:24px;font-size:16px;line-height:1.6}
+        .atb-bm{display:inline-block;padding:9px 16px;background:#8a6a3c;color:#fff!important;text-decoration:none;font-weight:500;cursor:grab;border-radius:3px}
+        .atb-link{font-size:13px;color:#7a7268;word-break:break-all;margin:0 0 12px}
+        @media (max-width:700px){.atb-card{grid-template-columns:1fr}.atb-row{grid-template-columns:1fr}}
+    </style>
+</head>
+<body class="sr26 portal" data-auth="admin">
+    <script src="project-nav.js"></script>
+    <header class="pt-bar">
+        <div class="sr-wrap pt-bar-in">
+            <a href="../index.html" class="pt-logo"><img src="../assets/images/brand/seal-light.png" alt="Sovereign Renovations"></a>
+            <span class="pt-title">Admin &middot; Add to a selection board</span>
+            <div class="pt-user"><a href="admin-home.html" class="pt-signout">All projects &rarr;</a></div>
+        </div>
+    </header>
+    <div class="pt-demo">Preview mode &middot; sign in to add to boards</div>
+
+    <div class="sr-wrap atb" id="atb">
+        <span class="sr-label">Selection boards</span>
+        <h1>Add to a selection board</h1>
+        <div id="atb-empty" class="atb-empty" hidden>
+            <p><b>To add a product from any store:</b> drag this button to your bookmarks bar.</p>
+            <p><a class="atb-bm" id="atb-bm" href="#">+ Add to selection board</a></p>
+            <p>Then, on a product page (Lowe's, Ferguson, Amazon, Home Depot, anywhere), click it in your bookmarks bar. This page opens with the product's photo, name, price and details filled in, and you pick the client, project, room and section.</p>
+        </div>
+        <div id="atb-form" hidden>
+            <div class="atb-card">
+                <div><div class="atb-img" id="atb-img"></div><p class="atb-link" id="atb-link"></p></div>
+                <div>
+                    <label>Name<input id="f-name" type="text"></label>
+                    <label>Details (the client sees this)<textarea id="f-details"></textarea></label>
+                    <div class="atb-row">
+                        <label>Your cost (only you see this)<input id="f-cost" type="number" min="0" step="0.01"></label>
+                        <label>Store<input id="f-vendor" type="text"></label>
+                    </div>
+                    <label>Qty<input id="f-qty" type="number" min="1" value="1"></label>
+                </div>
+            </div>
+            <div class="atb-where">
+                <h2>Where it goes</h2>
+                <div class="atb-row">
+                    <label>Client<select id="w-client"></select></label>
+                    <label>Project<select id="w-project"></select></label>
+                </div>
+                <div class="atb-row">
+                    <div><label>Room<select id="w-room"></select></label><label class="atb-new" id="w-room-new-l" hidden>New room name<input id="w-room-new" type="text" placeholder="e.g. Primary bath"></label></div>
+                    <div><label>Section<select id="w-section"></select></label><label class="atb-new" id="w-section-new-l" hidden>New section name<input id="w-section-new" type="text" placeholder="e.g. Paper towel holder"></label></div>
+                </div>
+                <div class="atb-go"><button class="sr-btn" type="button" id="atb-add">Add to board</button><span class="atb-msg" id="atb-msg"></span></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="add-to-board.js"></script>
+    <script type="module" src="auth.js"></script>
+</body>
+</html>
