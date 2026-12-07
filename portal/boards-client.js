@@ -36,7 +36,8 @@
             ? '<a class="pt-opt-img pt-opt-link" href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer" title="See this product" style="background:' + esc(img) + '"><span>View product &#8599;</span></a>'
             : '<div class="pt-opt-img" style="background:' + esc(img) + '"></div>') +
           '<div class="pt-opt-body"><span class="pt-opt-letter">Option ' + esc(o.letter) + '</span><h4>' + esc(o.name) + '</h4>' + (o.details ? '<p>' + esc(o.details) + '</p>' : '') +
-          '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? '+' + money(up) + (b.addon ? ' &middot; not in original estimate' : ' over budget') : 'In budget') + '</span></div></label>';
+          '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? '+' + money(up) + (b.addon ? ' &middot; not in original estimate' : ' over budget') : 'In budget') + '</span>' +
+          '<span class="pt-approve"><span class="pt-ap-do">Approve</span><span class="pt-ap-done">&#10003; Approved</span></span></div></label>';
       }).join('') + '</div>' +
       (locked ? '<p class="pt-lock">&#128274; This selection is locked because it&rsquo;s been ordered. If something needs to change, <a href="index.html#message">message us</a>.</p>'
         : '<div class="pt-sel-foot">' + suggestHTML(b) + '<button type="button" class="sr-btn ghost pt-clear" data-board="' + esc(b.id) + '">Clear selection</button></div>') +
@@ -83,6 +84,14 @@
     '.pt-opt-link:hover span{opacity:1;text-decoration:underline}' +
     '.pt-soon{opacity:.85;background:#faf8f3}.pt-soon .pt-count{font-style:italic}' +
     '.pt-sg-ok{margin-left:10px;color:#3f6b3a;font-size:14px}' +
+    /* An "Approve" button on each option instead of the round radio button; the chosen option shows "Approved". */
+    '.pt-option{position:relative}.pt-option > input[type=radio]{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;pointer-events:none;margin:0}' +
+    '.pt-approve{display:block;margin-top:14px}.pt-approve > span{display:inline-block;padding:8px 18px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}' +
+    '.pt-ap-do{border:1px solid #8a6a3c;color:#8a6a3c;background:transparent}.pt-option:hover .pt-ap-do{background:#8a6a3c;color:#fff}' +
+    '.pt-ap-done{display:none!important;background:#2f2a25;color:#fff;border:1px solid #2f2a25}' +
+    '.pt-option > input:checked ~ .pt-opt-body .pt-ap-do{display:none}.pt-option > input:checked ~ .pt-opt-body .pt-ap-done{display:inline-block!important}' +
+    '.pt-option > input:focus-visible ~ .pt-opt-body .pt-ap-do{outline:2px solid #8a6a3c;outline-offset:2px}' +
+    '.pt-sel-board.locked .pt-ap-do{display:none}' +
     '.pt-sel-foot{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px;margin-top:22px;border-top:1px solid var(--sr-rule,#e4ded3);padding-top:16px}' +
     '.pt-sel-foot .pt-suggest{flex:1 1 320px;margin:0;border:0;padding:0}.pt-sel-foot .pt-clear{flex:0 0 auto;padding:8px 16px;font-size:14px;background:transparent;border:1px solid #8a6a3c;color:#8a6a3c;text-decoration:none;cursor:pointer}' +
     '.pt-sel-foot .pt-clear:disabled{opacity:.4;cursor:default}' +
