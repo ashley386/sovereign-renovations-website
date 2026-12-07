@@ -40,9 +40,36 @@
       }).join('') + '</div>' +
       (locked ? '<p class="pt-lock">&#128274; This selection is locked because it&rsquo;s been ordered. If something needs to change, <a href="index.html#message">message us</a>.</p>'
         : '<div class="pt-clear-row"><button type="button" class="pt-clear" data-board="' + esc(b.id) + '" hidden>Clear my choice</button></div>') +
+      (locked ? '' : suggestHTML(b)) +
       (opts.some(function (o) { return upgrade(b, o) > 0; }) ? '<p class="pt-board-fine">Choosing an option saves your selection. ' + (b.addon ? 'This wasn&rsquo;t in your original estimate, so choosing an option approves its price as a change order.' : 'Choosing an option that&rsquo;s over budget approves the amount over as a change order.') + ' You can change or clear it until we order.</p>' : '') +
       '</section>';
   }
+  // "Don't see anything you like here?" box at the bottom of each section: the client sends a link (and an optional note),
+  // which goes to Ashley as a portal message titled with the section's name.
+  function suggestHTML(b) {
+    return '<details class="pt-suggest" data-board="' + esc(b.id) + '"><summary>Don&rsquo;t see anything you like here? Send me a link!</summary><div class="pt-suggest-body">' +
+      '<p>Paste a link to something you love and we&rsquo;ll check the price, availability and fit, then add it to this section.</p>' +
+      '<label>Link to the item</label><input type="url" class="pt-sg-link" placeholder="https://">' +
+      '<label>Anything we should know? (optional)</label><textarea class="pt-sg-note" placeholder="Color, size, finish..."></textarea>' +
+      '<button class="sr-btn pt-sg-send" type="button">Send to Ashley</button> <span class="pt-sg-ok" hidden>Sent! We&rsquo;ll take a look.</span></div></details>';
+  }
+  main.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.pt-sg-send'); if (!btn) return;
+    var box = btn.closest('.pt-suggest'), id = box.dataset.board, bd = boards.filter(function (x) { return x.id === id; })[0] || {};
+    var link = box.querySelector('.pt-sg-link').value.trim(), note = box.querySelector('.pt-sg-note').value.trim();
+    if (!/^https?:\/\/\S+$/i.test(link)) { alert('Please paste the full link, starting with https://'); box.querySelector('.pt-sg-link').focus(); return; }
+    var P = window.SRPortal; if (!P || P.mode !== 'live') { alert('This sends once you are signed in to the portal.'); return; }
+    if (P.me && P.me.role === 'admin') { alert('This is the client preview, so nothing was sent.'); return; }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    P.api('project/' + P.project + '/messages', { method: 'POST', body: JSON.stringify({ topic: String(bd.name || 'Selections').slice(0, 60),
+      text: 'Here’s something I like for ' + (bd.name || 'this section') + ': ' + link + (note ? '\n\n' + note : '') }) })
+      .then(function (r) {
+        try { localStorage.setItem('sr-portal-messages', JSON.stringify(r.messages)); } catch (e2) {}
+        box.querySelector('.pt-sg-link').value = ''; box.querySelector('.pt-sg-note').value = '';
+        var ok = box.querySelector('.pt-sg-ok'); ok.hidden = false; setTimeout(function () { ok.hidden = true; }, 5000);
+      }).catch(function () { alert('Sorry, that didn’t send. Please try again.'); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Send to Ashley'; });
+  });
   // On the admin preview, boards don't carry the client's "locked" flag, so work it out the same way the server does.
   function adminLock(b) {
     if (b.locked === true) return true; if (b.locked === false || typeof b.options === 'undefined') return false;
@@ -56,6 +83,7 @@
     '.pt-opt-link span{margin:8px;background:rgba(255,255,255,.92);color:#2b2620;font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;opacity:.85}' +
     '.pt-opt-link:hover span{opacity:1;text-decoration:underline}' +
     '.pt-soon{opacity:.85;background:#faf8f3}.pt-soon .pt-count{font-style:italic}' +
+    '.pt-sg-ok{margin-left:10px;color:#3f6b3a;font-size:14px}' +
     '.pt-clear-row{margin-top:12px}.pt-clear{background:none;border:0;padding:0;font:inherit;font-size:14px;color:#8a6a3c;text-decoration:underline;cursor:pointer}';
   document.head.appendChild(st);
   var groups = [];
