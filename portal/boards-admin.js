@@ -154,7 +154,9 @@
       '<div class="ab-photo-col"><label class="ab-photo" style="background:' + esc(photo) + '"><input type="file" accept="image/*"><span>' + (o.photo || o.bg ? 'Replace photo' : '+ Upload photo') + '</span></label>' +
         '<button type="button" class="ab-fromlink">Get photo &amp; info from link</button></div>' +
       '<div class="ab-opt-fields">' +
-        '<div class="ab-opt-top"><span class="pt-opt-letter">Option ' + esc(o.letter) + (pick && pick.id === o.id ? ' &middot; <b>client&#39;s choice</b>' : '') + '</span><button type="button" class="ab-x" title="Remove option">Remove</button></div>' +
+        '<div class="ab-opt-top"><span class="pt-opt-letter">Option ' + esc(o.letter) + (pick && pick.id === o.id ? ' &middot; <b>client&#39;s choice</b>' : '') + '</span><span class="ab-opt-acts"><select class="ab-move" title="Move this option to another section"><option value="">Move to…</option>' +
+          boards.filter(function (x) { return x !== b && !x.hidden; }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc((x.room ? x.room + ' · ' : '') + (x.name || 'Untitled')) + '</option>'; }).join('') +
+          '</select><button type="button" class="ab-x" title="Remove option">Remove</button></span></div>' +
         '<label>Name<input type="text" data-o="name" value="' + esc(o.name) + '"></label>' +
         '<label>Details<input type="text" data-o="details" value="' + esc(o.details) + '"></label>' +
         '<div class="ab-row3"><label>Vendor<input type="text" data-o="vendor" value="' + esc(o.vendor) + '"></label><label>Link or item #<span class="ab-linkwrap"><input type="text" data-o="link" placeholder="https://" value="' + esc(o.link) + '"><a class="ab-open" target="_blank" rel="noopener" title="Open the product page in a new tab">Open &#8599;</a></span></label><label>Qty<input type="number" min="1" data-o="qty" value="' + esc(o.qty || 1) + '"></label></div>' +
@@ -205,6 +207,15 @@
     function linkBtn() { var v = (linkIn.value || '').trim(), ok = /^https?:\/\/\S+$/i.test(v); openA.hidden = !ok; if (ok) openA.href = v; else openA.removeAttribute('href'); }
     linkIn.addEventListener('input', linkBtn); linkBtn();
     d.querySelector('[data-o="link"]').addEventListener('change', function () { if ((!o.photo || !(o.name || '').trim() || !(Number(o.cost) > 0)) && /^https:\/\//.test(o.link || '')) d._getPhoto(); });
+    // Move this option to another section: it goes on the end there, and both sections re-letter.
+    d.querySelector('.ab-move').onchange = function () {
+      var to = boards.filter(function (x) { return x.id === this.value; }, this)[0]; if (!to) return;
+      if (pick && pick.id === o.id && !confirm('The client chose this option. Move it anyway? Their choice on this section will be cleared.')) { this.value = ''; return; }
+      b.options = b.options.filter(function (x) { return x !== o; }); letters(b);
+      to.options = to.options || []; to.options.push(o); letters(to);
+      save(true); editor(); side();
+      var n = $('ab-saved'); if (n) n.textContent = 'Moved to ' + (to.name || 'another section') + ' as Option ' + o.letter;
+    };
     d.querySelector('.ab-x').onclick = function () {
       if (pick && pick.id === o.id && !confirm('The client chose this option. Remove it anyway?')) return;
       b.options = b.options.filter(function (x) { return x !== o; }); letters(b); save(); editor(); side();
@@ -274,6 +285,7 @@
 })();
 
 (function () { var st = document.createElement('style'); st.textContent =
+  '.ab-opt-acts{display:flex;gap:10px;align-items:center}.ab-move{font:inherit;font-size:13px;padding:3px 6px;border:1px solid #d8d1c5;background:#fff;color:#5d5850;max-width:220px}' +
   '.ab-lock{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#f6f4ee;padding:10px 14px;margin:0 0 16px;font-size:14px;color:#5d5850}.ab-lock.on{background:#f6f1e6}' +
   '.ab-lock-t{display:flex!important;gap:10px;align-items:center;cursor:pointer;letter-spacing:0!important;text-transform:none!important}.ab-lock-t b{font-weight:500;color:var(--sr-ink);font-size:15px}';
   document.head.appendChild(st); })();
