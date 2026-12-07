@@ -133,7 +133,14 @@
 
   document.addEventListener('sr-portal-ready', function () {
     if (!(window.SRPortal && SRPortal.mode === 'live')) { msg('Sign in to add to boards.', 'err'); return; }
-    api('projects').then(function (j) { projects = (j.projects || []).filter(function (p) { return p.id && p.id !== 'company'; }); if (!projects.length) { msg('No projects yet.', 'err'); return; } drawClients(); })
+    api('projects').then(function (j) {
+      projects = (j.projects || []).filter(function (p) { return p.id && p.id !== 'company'; });
+      // The Rusk job was set up before the project list existed, so it isn't in it; add it from its own saved details.
+      if (projects.some(function (p) { return p.id === 'rusk'; })) return;
+      return api('project/rusk').then(function (doc) {
+        var m = doc.meta || {}; projects.push({ id: 'rusk', name: m.name || 'Rusk Kitchen', clients: (m.clients && m.clients.length) ? m.clients : [{ name: 'Janet Rusk' }] });
+      }).catch(function () {});
+    }).then(function () { if (!projects.length) { msg('No projects yet.', 'err'); return; } drawClients(); })
       .catch(function () { msg('Couldn’t load your projects. Refresh the page to try again.', 'err'); });
   });
 })();
