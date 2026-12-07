@@ -43,7 +43,7 @@ async function whoAmI() {
 }
 
 type Opt = { id?: string; letter?: string; name?: string; details?: string; vendor?: string; link?: string; qty?: number; cost?: number; photo?: string; bg?: string }
-type Board = { id: string; name?: string; group?: string; due?: string; limit?: number; range?: string; showRange?: boolean; note?: string; status?: string; options?: Opt[] }
+type Board = { id: string; name?: string; group?: string; due?: string; limit?: number; range?: string; showRange?: boolean; addon?: boolean; note?: string; status?: string; options?: Opt[] }
 
 // What a client sees of a board: only boards that were sent, no costs or vendors; the product link and the amount over budget.
 // Boards whose choice the client can no longer change: locked by Ashley, or ordered (unless she unlocked it).
@@ -61,12 +61,13 @@ function boardsForClient(boards: unknown, orders?: any): unknown[] {
   const locked = lockedBoards(boards, orders)
   return (boards as Board[]).filter((b) => b && b.status === "sent").map((b) => ({
     id: b.id, name: b.name || "", group: b.group || "", due: b.due || "", note: b.note || "", locked: locked.has(b.id),
-    range: b.showRange ? b.range || "" : "",
+    range: b.showRange ? b.range || "" : "", addon: b.addon === true,
     options: (b.options || []).map((o) => {
       // Item cost x qty compared straight to the allowance (no markup); the client sees "In budget" or the amount over.
       const price = (Number(o.cost) || 0) * (Number(o.qty) || 1)
       const limit = Number(b.limit) || 0
-      const over = limit > 0 ? Math.max(0, Math.round(price - limit)) : 0
+      // An add-on board (not in the original estimate) shows each option's full price.
+      const over = b.addon === true ? Math.round(price) : limit > 0 ? Math.max(0, Math.round(price - limit)) : 0
       // The product link goes to the client too (web links only), so they can click the picture to see the item.
       const link = /^https?:\/\//i.test(String(o.link || "").trim()) ? String(o.link).trim() : ""
       return { id: o.id, letter: o.letter || "", name: o.name || "", details: o.details || "", photo: o.photo || "", bg: o.bg || "", link, upgrade: over }

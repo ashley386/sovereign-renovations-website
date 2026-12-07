@@ -11,6 +11,7 @@
   function upgrade(b, o) {
     if (typeof o.upgrade === 'number') return o.upgrade;                       // client copy from the server
     var l = Number(b.limit) || 0, price = (Number(o.cost) || 0) * (Number(o.qty) || 1);   // admin preview: cost vs allowance, no markup
+    if (b.addon) return Math.round(price);
     return l > 0 ? Math.max(0, Math.round(price - l)) : 0;
   }
   var show = boards.filter(function (b) { return b.status === undefined || b.status === 'sent' || b.status === 'draft'; });
@@ -32,11 +33,11 @@
             ? '<a class="pt-opt-img pt-opt-link" href="' + esc(o.link) + '" target="_blank" rel="noopener noreferrer" title="See this product" style="background:' + esc(img) + '"><span>View product &#8599;</span></a>'
             : '<div class="pt-opt-img" style="background:' + esc(img) + '"></div>') +
           '<div class="pt-opt-body"><span class="pt-opt-letter">Option ' + esc(o.letter) + '</span><h4>' + esc(o.name) + '</h4>' + (o.details ? '<p>' + esc(o.details) + '</p>' : '') +
-          '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? '+' + money(up) + ' over budget' : 'In budget') + '</span></div></label>';
+          '<span class="pt-budget ' + (up ? 'over' : 'ok') + '">' + (up ? '+' + money(up) + (b.addon ? ' &middot; not in original estimate' : ' over budget') : 'In budget') + '</span></div></label>';
       }).join('') + '</div>' +
       (locked ? '<p class="pt-lock">&#128274; This selection is locked because it&rsquo;s been ordered. If something needs to change, <a href="index.html#message">message us</a>.</p>'
         : '<div class="pt-clear-row"><button type="button" class="pt-clear" data-board="' + esc(b.id) + '" hidden>Clear my choice</button></div>') +
-      (opts.some(function (o) { return upgrade(b, o) > 0; }) ? '<p class="pt-board-fine">Choosing an option saves your selection. Choosing an option that&rsquo;s over budget approves the amount over as a change order. You can change or clear it until we order.</p>' : '') +
+      (opts.some(function (o) { return upgrade(b, o) > 0; }) ? '<p class="pt-board-fine">Choosing an option saves your selection. ' + (b.addon ? 'This wasn&rsquo;t in your original estimate, so choosing an option approves its price as a change order.' : 'Choosing an option that&rsquo;s over budget approves the amount over as a change order.') + ' You can change or clear it until we order.</p>' : '') +
       '</section>';
   }
   // On the admin preview, boards don't carry the client's "locked" flag, so work it out the same way the server does.

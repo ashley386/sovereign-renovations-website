@@ -13,7 +13,9 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
   function price(o) { return (Number(o.cost) || 0) * (Number(o.qty) || 1); }   // compared straight to the allowance, no markup
-  function over(b, o) { var l = Number(b.limit) || 0; return l > 0 ? Math.max(0, Math.round(price(o) - l)) : 0; }
+  function over(b, o) { if (b.addon) return Math.round(price(o)); var l = Number(b.limit) || 0; return l > 0 ? Math.max(0, Math.round(price(o) - l)) : 0; }
+  // What the client's price tag says: an add-on board shows the full price as not in the original estimate.
+  function tagText(b, up) { return up ? '+' + money(up) + (b.addon ? ' · not in original estimate' : ' over budget') : 'In budget'; }
   function letters(b) { (b.options || []).forEach(function (o, i) { o.letter = String.fromCharCode(65 + i); }); }
   function chosen(b) { // the option the client picked (stored by option id; older saves used the position)
     var c = choices()[b.id]; if (c == null) return null;
@@ -81,6 +83,7 @@
         '<label>Category<select data-f="group">' + GROUPS.map(function (g) { return '<option' + (g === b.group ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
         '<label>Due date<input type="date" data-f="due" value="' + esc(b.due) + '"></label>' +
         '<label>Allowance or estimate limit ($)<input type="number" min="0" data-f="limit" value="' + esc(b.limit) + '"><small>Options that cost more than this show the client how much over budget they are. Leave blank if it&rsquo;s all included.</small></label>' +
+        '<label class="chk wide"><input type="checkbox" data-f="addon"' + (b.addon ? ' checked' : '') + '> Not in the original estimate (add-on): the client sees each option&rsquo;s full price marked &ldquo;not in original estimate&rdquo; instead of over budget</label>' +
         '<label class="wide">Range to show the client (optional)<input type="text" data-f="range" placeholder="e.g. $6,000&ndash;$7,000" value="' + esc(b.range) + '"></label>' +
         '<label class="chk"><input type="checkbox" data-f="showRange"' + (b.showRange ? ' checked' : '') + '> Show this range to the client</label>' +
         '<label class="wide">Note to client<textarea data-f="note">' + esc(b.note) + '</textarea></label>' +
@@ -105,7 +108,7 @@
     main.querySelectorAll('[data-f]').forEach(function (el) {
       el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', function () {
         var k = el.dataset.f; b[k] = el.type === 'checkbox' ? el.checked : (k === 'limit' ? (el.value === '' ? '' : Number(el.value)) : el.value);
-        if (k === 'limit') main.querySelectorAll('.ab-opt').forEach(function (r) { r._calc(); });
+        if (k === 'limit' || k === 'addon') main.querySelectorAll('.ab-opt').forEach(function (r) { r._calc(); });
         if (k === 'name' || k === 'group') side();
         save();
       });
@@ -160,7 +163,7 @@
     d._calc = function () {
       d.querySelector('.ab-client').textContent = money(price(o));
       var up = over(b, o), tag = d.querySelector('.ab-tag');
-      tag.className = 'ab-tag pt-budget ' + (up ? 'over' : 'ok'); tag.textContent = up ? '+' + money(up) + ' over budget' : 'In budget';
+      tag.className = 'ab-tag pt-budget ' + (up ? 'over' : 'ok'); tag.textContent = tagText(b, up);
     };
     d.querySelectorAll('[data-o]').forEach(function (el) {
       el.addEventListener('input', function () { var k = el.dataset.o; o[k] = el.type === 'number' ? Number(el.value) || 0 : el.value; d._calc(); save(); });
