@@ -262,6 +262,18 @@
     var b = { id: rid(), name: name || 'New board', group: group || 'Other', due: '', limit: '', range: '', showRange: false, note: '', status: 'draft', options: [] };
     boards.push(b); return b;
   }
+  // Show every draft section that has options to the client at once. Coming soon, hidden and empty sections are left as they are.
+  $('ab-sendall').onclick = function () {
+    var ready = boards.filter(function (b) { return !b.hidden && b.status !== 'sent' && b.status !== 'soon' && (b.options || []).length; });
+    var empty = boards.filter(function (b) { return !b.hidden && b.status !== 'sent' && b.status !== 'soon' && !(b.options || []).length; });
+    if (!ready.length) { alert('There are no draft sections with options to show. Coming soon and empty sections stay as they are.'); return; }
+    if (!confirm('Show these ' + ready.length + ' sections to the client in their portal?\n\n' + ready.map(function (b) { return '• ' + (b.name || 'Untitled'); }).join('\n') +
+      (empty.length ? '\n\nNot shown (no options yet): ' + empty.map(function (b) { return b.name || 'Untitled'; }).join(', ') : '') + '\n\nNo email is sent.')) return;
+    var now = new Date().toISOString();
+    ready.forEach(function (b) { b.status = 'sent'; b.sentAt = now; });
+    save(true); side(); editor();
+    $('ab-saved').textContent = ready.length + ' sections are now showing in the client\u2019s portal';
+  };
   $('ab-new').onclick = function () { var b = add('New board', 'Other'); save(true); open(b.id); var n = document.querySelector('[data-f="name"]'); if (n) { n.select(); n.focus(); } };
   var GROUP_OF = { 'Cabinets': 'Cabinets', 'Cabinet hardware': 'Hardware & plumbing', 'Countertops': 'Countertops & tile', 'Tile': 'Countertops & tile', 'Sinks': 'Hardware & plumbing', 'Kitchen faucets': 'Hardware & plumbing', 'Bathroom faucets': 'Hardware & plumbing', 'Disposals': 'Hardware & plumbing', 'Range hoods': 'Hardware & plumbing', 'Lighting': 'Lighting', 'Fans': 'Lighting', 'Paint': 'Paint & finishes', 'Vanities': 'Bath', 'Shower trim & valves': 'Bath', 'Shower glass': 'Bath', 'Toilets': 'Bath', 'Mirrors': 'Bath', 'Bath hardware': 'Bath', 'Flooring': 'Countertops & tile' };
   document.querySelectorAll('[data-checklist]').forEach(function (btn) {
