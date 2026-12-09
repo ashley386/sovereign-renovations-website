@@ -90,3 +90,16 @@
 .ab-open { position: absolute; right: 0; top: -24px; font-size: 12px; letter-spacing: .04em; text-transform: none; color: #8a6a2f; text-decoration: underline; font-weight: 500; }
 .ab-open:hover { color: var(--sr-ink); }
 .ab-open[hidden] { display: none; }
+
+.ab-sug .ab-sug-row { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--sr-rule); }
+.ab-sug .ab-sug-row.done { opacity: .55; }
+.ab-sug-main { min-width: 0; flex: 1; }
+.ab-sug-meta { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--sr-label); margin-bottom: 4px; }
+.ab-sug-link { color: #8a6a2f; text-decoration: underline; word-break: break-all; font-size: 15px; }
+.ab-sug-note { margin: 6px 0 0; font-size: 14px; color: #5d5850; white-space: pre-wrap; }
+.ab-sug-act { display: flex; gap: 8px; align-items: center; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.ab-sug-act .sr-btn { padding: 8px 14px; font-size: 12px; }
+.ab-sug-act button.ab-sug-btn:not(.sr-btn) { background: none; border: 0; color: #8a6a2f; text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+.ab-sug-st { font-size: 13px; color: #4f6440; }
+.ab-sug-dot { display: inline-block; font-style: normal; min-width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 9px; background: #b8955a; color: #fff; font-size: 11px; margin-left: 6px; vertical-align: 2px; }
+@media (max-width: 900px) { .ab-sug .ab-sug-row { flex-direction: column; } .ab-sug-act { justify-content: flex-start; } }

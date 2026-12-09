@@ -30,6 +30,35 @@
   document.addEventListener('sr-portal-saved', function (e) { if (e.detail.key === KEY) $('ab-saved').textContent = 'All changes saved ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); });
   document.addEventListener('sr-portal-save-failed', function (e) { if (e.detail.key === KEY) $('ab-saved').textContent = 'Not saved – check your connection and try again'; });
 
+  /* ---------- client suggestions ("Send me a link" on their selections page) ---------- */
+  function messages() { try { return JSON.parse(localStorage.getItem('sr-portal-messages')) || []; } catch (e) { return []; } }
+  function suggestions(b) {
+    return messages().filter(function (m) {
+      if (m.from !== 'client') return false;
+      if (m.board) return m.board === b.id;
+      return m.topic === b.name && /^Here.s something I like for /.test(m.text || '');   // sent before boards were stamped on
+    }).map(function (m) {
+      var link = m.link || ((m.text || '').match(/https?:\/\/\S+/) || [''])[0];
+      var note = m.note != null ? m.note : (m.text || '').split('\n\n').slice(1).join('\n\n');
+      return { id: m.id, name: m.name, at: m.at, link: link, note: note };
+    });
+  }
+  function openSuggestions(b) { var done = b.suggestionsDone || {}; return suggestions(b).filter(function (x) { return !done[x.id]; }).length; }
+  function sugHTML(b) {
+    var list = suggestions(b); if (!list.length) return '';
+    var done = b.suggestionsDone || {}, open = list.filter(function (x) { return !done[x.id]; }).length;
+    return '<section class="ab-card ab-sug"><div class="ab-card-head"><h2>Client suggestions <small>' + (open ? open + ' to look at' : 'all handled') + '</small></h2><span class="ab-hint">Links the client sent from this section with &ldquo;Send me a link&rdquo;.</span></div>' +
+      list.map(function (x) {
+        var d = done[x.id], when = x.at ? new Date(x.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+        return '<div class="ab-sug-row' + (d ? ' done' : '') + '"><div class="ab-sug-main"><div class="ab-sug-meta">' + esc(x.name || 'Client') + (when ? ' &middot; ' + esc(when) : '') + '</div>' +
+          (x.link ? '<a class="ab-sug-link" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + esc(x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 70)) + ' &#8599;</a>' : '') +
+          (x.note ? '<p class="ab-sug-note">' + esc(x.note) + '</p>' : '') + '</div><div class="ab-sug-act">' +
+          (d ? '<span class="ab-sug-st">' + (d === 'added' ? 'Added as an option' : 'Done') + '</span><button type="button" class="ab-sug-btn" data-sug-undo="' + esc(x.id) + '">Undo</button>'
+             : (x.link ? '<button type="button" class="sr-btn ab-sug-btn" data-sug-add="' + esc(x.id) + '">Add as option</button>' : '') + '<button type="button" class="sr-btn ghost ab-sug-btn" data-sug-done="' + esc(x.id) + '">Mark done</button>') +
+          '</div></div>';
+      }).join('') + '</section>';
+  }
+
   /* ---------- side list ---------- */
   function status(b) {
     if (b.hidden) return '<i class="st draft">Hidden</i>';
@@ -43,7 +72,8 @@
     GROUPS.concat(boards.map(function (b) { return b.group; })).filter(function (g, i, a) { return g && a.indexOf(g) === i; }).forEach(function (g) {
       var list = boards.filter(function (b) { return !b.hidden && (b.group || 'Other') === g; }); if (!list.length) return;
       html += '<div class="ab-group">' + esc(g) + '</div>' + list.map(function (b) {
-        return '<a class="ab-item' + (cur && b.id === cur.id ? ' on' : '') + '" href="#' + b.id + '" data-id="' + b.id + '"><span>' + esc(b.name || 'Untitled board') + '</span>' + status(b) + '</a>';
+        var ns = openSuggestions(b);
+        return '<a class="ab-item' + (cur && b.id === cur.id ? ' on' : '') + '" href="#' + b.id + '" data-id="' + b.id + '"><span>' + esc(b.name || 'Untitled board') + (ns ? ' <i class="ab-sug-dot" title="' + ns + ' client suggestion' + (ns > 1 ? 's' : '') + '">' + ns + '</i>' : '') + '</span>' + status(b) + '</a>';
       }).join('');
     });
     var hid = boards.filter(function (b) { return b.hidden; });
@@ -94,6 +124,7 @@
         '<div class="ab-opts" id="ab-opts"></div>' +
         '<button class="sr-btn ab-add" type="button" id="ab-lib">+ Add from library</button><button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-add">+ Add a new option</button>' +
         '<button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-photos">Get photos from links</button><span class="ab-photos-msg" id="ab-photos-msg"></span></section>' +
+      sugHTML(b) +
       '<div class="ab-footer"><span></span><div>' +
         '<button class="sr-btn ghost" type="button" id="ab-del">Delete board</button>' +
         '<button class="sr-btn ghost" type="button" id="ab-hide">' + (b.hidden ? 'Unhide board' : 'Hide board') + '</button>' +
@@ -103,6 +134,19 @@
       '</div></div>' +
       '<p class="ab-sendnote">&ldquo;Show to client&rdquo; makes the board appear in their portal, then shows you the email to them. Nothing is emailed unless you click Send. &ldquo;Show as Coming soon&rdquo; lists the section in their portal under Coming soon, with its note but no options, until you show it to them.</p>';
     (b.options || []).forEach(optRow);
+    main.querySelectorAll('[data-sug-add],[data-sug-done],[data-sug-undo]').forEach(function (btn) {
+      btn.onclick = function () {
+        b.suggestionsDone = b.suggestionsDone || {};
+        if (btn.dataset.sugUndo) { delete b.suggestionsDone[btn.dataset.sugUndo]; save(true); side(); editor(); return; }
+        if (btn.dataset.sugDone) { b.suggestionsDone[btn.dataset.sugDone] = 'done'; save(true); side(); editor(); return; }
+        var x = suggestions(b).filter(function (y) { return y.id === btn.dataset.sugAdd; })[0]; if (!x) return;
+        var o = { id: rid(), name: 'Client suggestion', details: x.note || '', vendor: '', link: x.link, qty: 1, cost: 0 };
+        b.options = b.options || []; b.options.push(o); letters(b);
+        b.suggestionsDone[x.id] = 'added'; save(true); side(); editor();
+        var row = [].slice.call(main.querySelectorAll('.ab-opt')).filter(function (r) { return r._o === o; })[0];
+        if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (row._getPhoto) row._getPhoto(); }
+      };
+    });
     var lk = $('ab-lock'); if (lk) lk.onchange = function () {
       var want = lk.checked, auto = ordered(b);
       b.locked = want === auto ? undefined : want; if (b.locked === undefined) delete b.locked;   // back to automatic when it matches

@@ -1009,11 +1009,13 @@ export default async (req: Request, context: Context) => {
 
     // POST /api/portal/project/:id/messages  { text }  -> add a message to the thread
     if (req.method === "POST" && parts[2] === "messages") {
-      const { text, topic } = await req.json().catch(() => ({}))
+      const { text, topic, board, link, note } = await req.json().catch(() => ({}))
       const t = String(text || "").trim().slice(0, 5000)
       if (!t) return json({ error: "empty" }, 400)
       const list = ((await get("messages")) || []) as unknown[]
-      const msg = { id: rid(), from: isAdmin ? "admin" : "client", email: me.email, name: me.name || me.email.split("@")[0], topic: String(topic || "").slice(0, 60), text: t, at: new Date().toISOString() }
+      const msg = { id: rid(), from: isAdmin ? "admin" : "client", email: me.email, name: me.name || me.email.split("@")[0], topic: String(topic || "").slice(0, 60), text: t, at: new Date().toISOString() } as Record<string, unknown>
+      // A "Send me a link" suggestion from a selection board: remember which board, so it shows under that board for Ashley.
+      if (board) { msg.board = String(board).replace(/[^a-z0-9-]/gi, "").slice(0, 80); if (/^https?:\/\/\S+$/i.test(String(link || ""))) msg.link = String(link).slice(0, 1000); if (note) msg.note = String(note).slice(0, 2000) }
       list.push(msg)
       await store().setJSON(`${key}/messages`, list)
       await touch("messages")

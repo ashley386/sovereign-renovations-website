@@ -61,7 +61,7 @@
     var P = window.SRPortal; if (!P || P.mode !== 'live') { alert('This sends once you are signed in to the portal.'); return; }
     if (P.me && P.me.role === 'admin') { alert('This is the client preview, so nothing was sent.'); return; }
     btn.disabled = true; btn.textContent = 'Sending…';
-    P.api('project/' + P.project + '/messages', { method: 'POST', body: JSON.stringify({ topic: String(bd.name || 'Selections').slice(0, 60),
+    P.api('project/' + P.project + '/messages', { method: 'POST', body: JSON.stringify({ topic: String(bd.name || 'Selections').slice(0, 60), board: id, link: link, note: note,
       text: 'Here’s something I like for ' + (bd.name || 'this section') + ': ' + link + (note ? '\n\n' + note : '') }) })
       .then(function (r) {
         try { localStorage.setItem('sr-portal-messages', JSON.stringify(r.messages)); } catch (e2) {}
