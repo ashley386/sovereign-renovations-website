@@ -10,7 +10,7 @@
   function nice(iso) { var p = (iso || '').split('-'); return p.length === 3 ? MON[+p[1] - 1] + ' ' + (+p[2]) : ''; }
   function upgrade(b, o) {
     if (typeof o.upgrade === 'number') return o.upgrade;                       // client copy from the server
-    var l = Number(b.limit) || 0, price = (Number(o.cost) || 0) * (Number(o.qty) || 1) * (1 + (Number(o.markup) || 0) / 100);   // admin preview: cost x qty x (1 + markup) vs allowance
+    var l = Number(b.limit) || 0, price = (Number(o.cost) || 0) * (Number(o.qty) || 1);   // admin preview: cost vs allowance (markup is never shown to clients)
     if (b.addon) return Math.round(price);
     return l > 0 ? Math.max(0, Math.round(price - l)) : 0;
   }

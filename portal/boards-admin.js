@@ -12,11 +12,12 @@
   function rid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
-  // Markup is per option (o.markup, a percent). New options start at 25%; options saved before markup existed count as 0%.
+  // Markup is per option (o.markup, a percent) and is for Ashley and Greg only: clients never see it or a marked-up price.
+  // New options start at 25%; options saved before markup existed count as 0%.
   var DEFAULT_MARKUP = 25;
   function mk(o) { var m = Number(o.markup); return isFinite(m) && o.markup !== '' && o.markup != null ? m : 0; }
-  function ourTotal(o) { return (Number(o.cost) || 0) * (Number(o.qty) || 1); }
-  function price(o) { return ourTotal(o) * (1 + mk(o) / 100); }   // client price: cost x qty x (1 + markup), compared to the allowance
+  function price(o) { return (Number(o.cost) || 0) * (Number(o.qty) || 1); }   // what's compared to the allowance (no markup)
+  function marked(o) { return price(o) * (1 + mk(o) / 100); }
   function over(b, o) { if (b.addon) return Math.round(price(o)); var l = Number(b.limit) || 0; return l > 0 ? Math.max(0, Math.round(price(o) - l)) : 0; }
   // What the client's price tag says: an add-on board shows the full price as not in the original estimate.
   function tagText(b, up) { return up ? '+' + money(up) + (b.addon ? ' · not in original estimate' : ' over budget') : 'In budget'; }
@@ -215,11 +216,12 @@
       '</div>' +
       '<div class="ab-price"><div class="ab-cost2"><label>Your cost <em>each</em><input type="number" min="0" step="0.01" data-o="cost" value="' + esc(o.cost || 0) + '"></label>' +
         '<label>Markup %<input type="number" min="0" step="1" data-o="markup" value="' + esc(mk(o)) + '"></label></div>' +
-        '<div class="ab-calc"><span>Your total</span><span class="ab-ours"></span></div>' +
-        '<div class="ab-calc"><span>Client price</span><b class="ab-client"></b></div><div class="ab-calc"><span>Client sees</span><span class="ab-tag"></span></div></div>';
+        '<div class="ab-calc"><span>Total cost</span><b class="ab-client"></b></div>' +
+        '<div class="ab-calc"><span>With markup <em>only you see this</em></span><span class="ab-ours"></span></div>' +
+        '<div class="ab-calc"><span>Client sees</span><span class="ab-tag"></span></div></div>';
     d._calc = function () {
       d.querySelector('.ab-client').textContent = money(price(o));
-      d.querySelector('.ab-ours').textContent = money(ourTotal(o));
+      d.querySelector('.ab-ours').textContent = money(marked(o));
       var up = over(b, o), tag = d.querySelector('.ab-tag');
       tag.className = 'ab-tag pt-budget ' + (up ? 'over' : 'ok'); tag.textContent = tagText(b, up);
     };
