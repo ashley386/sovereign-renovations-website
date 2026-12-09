@@ -12,7 +12,11 @@
   function rid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
-  function price(o) { return (Number(o.cost) || 0) * (Number(o.qty) || 1); }   // compared straight to the allowance, no markup
+  // Markup is per option (o.markup, a percent). New options start at 25%; options saved before markup existed count as 0%.
+  var DEFAULT_MARKUP = 25;
+  function mk(o) { var m = Number(o.markup); return isFinite(m) && o.markup !== '' && o.markup != null ? m : 0; }
+  function ourTotal(o) { return (Number(o.cost) || 0) * (Number(o.qty) || 1); }
+  function price(o) { return ourTotal(o) * (1 + mk(o) / 100); }   // client price: cost x qty x (1 + markup), compared to the allowance
   function over(b, o) { if (b.addon) return Math.round(price(o)); var l = Number(b.limit) || 0; return l > 0 ? Math.max(0, Math.round(price(o) - l)) : 0; }
   // What the client's price tag says: an add-on board shows the full price as not in the original estimate.
   function tagText(b, up) { return up ? '+' + money(up) + (b.addon ? ' · not in original estimate' : ' over budget') : 'In budget'; }
@@ -140,7 +144,7 @@
         if (btn.dataset.sugUndo) { delete b.suggestionsDone[btn.dataset.sugUndo]; save(true); side(); editor(); return; }
         if (btn.dataset.sugDone) { b.suggestionsDone[btn.dataset.sugDone] = 'done'; save(true); side(); editor(); return; }
         var x = suggestions(b).filter(function (y) { return y.id === btn.dataset.sugAdd; })[0]; if (!x) return;
-        var o = { id: rid(), name: 'Client suggestion', details: x.note || '', vendor: '', link: x.link, qty: 1, cost: 0 };
+        var o = { id: rid(), name: 'Client suggestion', details: x.note || '', vendor: '', link: x.link, qty: 1, cost: 0, markup: DEFAULT_MARKUP };
         b.options = b.options || []; b.options.push(o); letters(b);
         b.suggestionsDone[x.id] = 'added'; save(true); side(); editor();
         var row = [].slice.call(main.querySelectorAll('.ab-opt')).filter(function (r) { return r._o === o; })[0];
@@ -160,7 +164,7 @@
         save();
       });
     });
-    $('ab-add').onclick = function () { b.options = b.options || []; var o = { id: rid(), name: '', details: '', vendor: '', link: '', qty: 1, cost: 0 }; b.options.push(o); letters(b); optRow(o); save(); };
+    $('ab-add').onclick = function () { b.options = b.options || []; var o = { id: rid(), name: '', details: '', vendor: '', link: '', qty: 1, cost: 0, markup: DEFAULT_MARKUP }; b.options.push(o); letters(b); optRow(o); save(); };
     $('ab-lib').onclick = function () { if (window.SRLibrary) SRLibrary.picker(b.name, addFromLib); };
     $('ab-photos').onclick = function () {
       var btn = this, msg = $('ab-photos-msg'), rows = [].slice.call(main.querySelectorAll('.ab-opt')).filter(function (r) { return r._o && !r._o.photo && /^https:\/\//.test(r._o.link || ''); });
@@ -209,10 +213,13 @@
         '<label>Details<input type="text" data-o="details" value="' + esc(o.details) + '"></label>' +
         '<div class="ab-row3"><label>Vendor<input type="text" data-o="vendor" value="' + esc(o.vendor) + '"></label><label>Link or item #<span class="ab-linkwrap"><input type="text" data-o="link" placeholder="https://" value="' + esc(o.link) + '"><a class="ab-open" target="_blank" rel="noopener" title="Open the product page in a new tab">Open &#8599;</a></span></label><label>Qty<input type="number" min="1" data-o="qty" value="' + esc(o.qty || 1) + '"></label></div>' +
       '</div>' +
-      '<div class="ab-price"><label>Your cost <em>only you see this</em><input type="number" min="0" step="0.01" data-o="cost" value="' + esc(o.cost || 0) + '"></label>' +
-        '<div class="ab-calc"><span>Total cost</span><b class="ab-client"></b></div><div class="ab-calc"><span>Client sees</span><span class="ab-tag"></span></div></div>';
+      '<div class="ab-price"><div class="ab-cost2"><label>Your cost <em>each</em><input type="number" min="0" step="0.01" data-o="cost" value="' + esc(o.cost || 0) + '"></label>' +
+        '<label>Markup %<input type="number" min="0" step="1" data-o="markup" value="' + esc(mk(o)) + '"></label></div>' +
+        '<div class="ab-calc"><span>Your total</span><span class="ab-ours"></span></div>' +
+        '<div class="ab-calc"><span>Client price</span><b class="ab-client"></b></div><div class="ab-calc"><span>Client sees</span><span class="ab-tag"></span></div></div>';
     d._calc = function () {
       d.querySelector('.ab-client').textContent = money(price(o));
+      d.querySelector('.ab-ours').textContent = money(ourTotal(o));
       var up = over(b, o), tag = d.querySelector('.ab-tag');
       tag.className = 'ab-tag pt-budget ' + (up ? 'over' : 'ok'); tag.textContent = tagText(b, up);
     };
@@ -278,7 +285,7 @@
 
   function addFromLib(x) {
     var b = cur; b.options = b.options || [];
-    var o = { id: rid(), name: x.name, details: [x.brand, x.finish].filter(Boolean).join(' · '), vendor: x.vendor || '', link: x.link || '', qty: 1, cost: x.cost || 0, bg: x.bg || '' };
+    var o = { id: rid(), name: x.name, details: [x.brand, x.finish].filter(Boolean).join(' · '), vendor: x.vendor || '', link: x.link || '', qty: 1, cost: x.cost || 0, markup: DEFAULT_MARKUP, bg: x.bg || '' };
     b.options.push(o); letters(b); optRow(o); save();
   }
 
@@ -336,7 +343,7 @@
   // Items sent from the library page land on the board with that name.
   if (window.SRLibrary) boards.forEach(function (b) {
     var p = SRLibrary.pending(b.name); if (!p.length) return;
-    cur = b; p.forEach(function (x) { var item = SRLibrary.byId(x.id); if (item) { b.options = b.options || []; b.options.push({ id: rid(), name: item.name, details: [item.brand, item.finish].filter(Boolean).join(' · '), vendor: item.vendor || '', link: item.link || '', qty: 1, cost: item.cost || 0, bg: item.bg || '' }); letters(b); } });
+    cur = b; p.forEach(function (x) { var item = SRLibrary.byId(x.id); if (item) { b.options = b.options || []; b.options.push({ id: rid(), name: item.name, details: [item.brand, item.finish].filter(Boolean).join(' · '), vendor: item.vendor || '', link: item.link || '', qty: 1, cost: item.cost || 0, markup: DEFAULT_MARKUP, bg: item.bg || '' }); letters(b); } });
     SRLibrary.clearPending(b.name); save(true);
   });
 

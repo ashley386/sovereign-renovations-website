@@ -66,8 +66,9 @@ function boardsForClient(boards: unknown, orders?: any): unknown[] {
     id: b.id, name: b.name || "", group: b.group || "", due: b.due || "", note: b.note || "", locked: locked.has(b.id),
     range: b.showRange ? b.range || "" : "", addon: b.addon === true,
     options: (b.options || []).map((o) => {
-      // Item cost x qty compared straight to the allowance (no markup); the client sees "In budget" or the amount over.
-      const price = (Number(o.cost) || 0) * (Number(o.qty) || 1)
+      // Item cost x qty x (1 + the option's markup %) compared to the allowance; the client sees "In budget" or the amount over.
+      // Options saved before markup existed have no markup (0%).
+      const price = (Number(o.cost) || 0) * (Number(o.qty) || 1) * (1 + (Number((o as { markup?: number }).markup) || 0) / 100)
       const limit = Number(b.limit) || 0
       // An add-on board (not in the original estimate) shows each option's full price.
       const over = b.addon === true ? Math.round(price) : limit > 0 ? Math.max(0, Math.round(price - limit)) : 0

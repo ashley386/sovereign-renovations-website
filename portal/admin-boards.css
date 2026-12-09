@@ -103,3 +103,5 @@
 .ab-sug-st { font-size: 13px; color: #4f6440; }
 .ab-sug-dot { display: inline-block; font-style: normal; min-width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 9px; background: #b8955a; color: #fff; font-size: 11px; margin-left: 6px; vertical-align: 2px; }
 @media (max-width: 900px) { .ab-sug .ab-sug-row { flex-direction: column; } .ab-sug-act { justify-content: flex-start; } }
+.ab-cost2 { display: grid; grid-template-columns: 1fr 84px; gap: 10px; align-items: end; }
+.ab-calc .ab-ours { font-size: 15px; color: #5d5850; }
