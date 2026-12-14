@@ -9,7 +9,7 @@
   if (!sec) return;
   var leads = [], showPast = false, editing = null;
 
-  function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object') return { entries: v.entries || [], sent: v.sent || {} }; } catch (e) {} return { entries: [], sent: {} }; }
+  function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object') return { entries: v.entries || [], sent: v.sent || {}, invite: v.invite || '' }; } catch (e) {} return { entries: [], sent: {}, invite: '' }; }
   function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} draw(); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function uid() { return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
@@ -41,12 +41,13 @@
   }
 
   function gcalStamp(d) { return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00'; }
+  function guests() { return load().invite.split(/[,;\s]+/).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }); }
   function gcalLink(it) {
-    var dates;
+    var dates, g = guests();
     if (it.allDay) { var n = new Date(it.start); n.setDate(n.getDate() + 1); dates = ymd(it.start).replace(/-/g, '') + '/' + ymd(n).replace(/-/g, ''); }
     else dates = gcalStamp(it.start) + '/' + gcalStamp(it.end);
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(it.title) + '&dates=' + dates +
-      (it.allDay ? '' : '&ctz=' + encodeURIComponent(TZ)) + '&details=' + encodeURIComponent(it.notes || '') + '&location=' + encodeURIComponent(it.location || '');
+      (it.allDay ? '' : '&ctz=' + encodeURIComponent(TZ)) + '&details=' + encodeURIComponent(it.notes || '') + '&location=' + encodeURIComponent(it.location || '') + (g.length ? '&add=' + encodeURIComponent(g.join(',')) : '');
   }
 
   function form(x) {
@@ -69,7 +70,9 @@
     if (showPast) list.reverse();
     var past = all.filter(function (it) { return it.start < today; }).length;
     var html = '<div class="ab-card-head"><h2>Work calendar</h2><div class="wc-head"><span class="ci-src">Consults from your leads, plus your own entries</span>' +
-      '<button class="ab-mini" type="button" data-wc="add">+ Add entry</button></div></div>';
+      '<button class="ab-mini" type="button" data-wc="add">+ Add entry</button></div></div>' +
+      '<label class="wc-invite">Always invite <input type="text" id="wc-invite" placeholder="Email, or several separated by commas" value="' + esc(d.invite) + '"></label>' +
+      '<p class="wc-invite-note">Added as guests when you click Add to Google Calendar. Google asks whether to send them the invitation when you save.</p>';
     if (editing) html += form(editing === 'new' ? null : editing);
     if (!list.length) html += '<p class="wc-empty">' + (showPast ? 'Nothing earlier.' : 'Nothing coming up. Consults show here once a lead has a consult date, and your own entries once you add them.') + '</p>';
     var lastDay = '';
@@ -88,6 +91,8 @@
     });
     if (past || showPast) html += '<button type="button" class="wc-link wc-past" data-wc="past">' + (showPast ? '&larr; Back to upcoming' : 'Show earlier (' + past + ')') + '</button>';
     sec.innerHTML = html;
+    var inv = document.getElementById('wc-invite');
+    if (inv) inv.addEventListener('change', function () { var dd = load(); dd.invite = inv.value.trim(); save(dd); });
     var f = document.getElementById('wc-form');
     if (f) {
       var tog = function () { f.querySelectorAll('.wc-time').forEach(function (l) { l.hidden = f.allDay.checked; }); };

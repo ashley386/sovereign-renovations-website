@@ -183,3 +183,6 @@ a.ah-proj:hover { border-color: var(--sr-ink); }
   .wc-act { grid-column: 1 / -1; justify-content: flex-start; }
   .wc-grid { grid-template-columns: 1fr 1fr; }
 }
+.wc-invite { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--sr-label); }
+.wc-invite input { flex: 1; max-width: 380px; font: inherit; font-size: 14px; letter-spacing: 0; text-transform: none; padding: 7px 10px; border: 1px solid var(--sr-rule); background: #fff; color: var(--sr-ink); }
+.wc p.wc-invite-note { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: #8f897e; }
