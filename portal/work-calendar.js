@@ -8,6 +8,9 @@
   var sec = document.getElementById('wc');
   if (!sec) return;
   var leads = [], projects = [], showPast = false, editing = null;
+  var TYPES = [['', 'Appointment / task'], ['build', 'Build phase (on site)'], ['ct-template', 'Countertop template'], ['ct-install', 'Countertop installation'],
+    ['glass-template', 'Glass template'], ['glass-install', 'Glass installation'], ['tile-install', 'Tile installation']];
+  function typeLabel(t) { var m = TYPES.filter(function (x) { return x[0] === t; })[0]; return m && t ? m[1].replace(' (on site)', '') : ''; }
   function projName(id) { var p = projects.filter(function (q) { return q.id === id; })[0]; return p ? p.name : ''; }
   var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
 
@@ -39,7 +42,7 @@
       var last = x.endDate && x.endDate > x.date ? x.endDate : x.date;
       var e = x.allDay ? parse(last) : parse(last + 'T' + (x.end || x.start || '10:00')); if (!x.allDay && (!e || e <= s)) e = new Date(s.getTime() + 36e5);
       var pn = projName(x.project) || x.projectName || '';
-      out.push({ kind: 'mine', build: x.type === 'build', project: pn, id: x.id, title: x.title || (x.type === 'build' ? (pn ? pn + ' build' : 'Build') : 'Work entry'), start: s, end: e, multi: last !== x.date, allDay: !!x.allDay, confirmed: x.status === 'confirmed', location: x.location || '', notes: x.notes || '', raw: x });
+      out.push({ kind: 'mine', build: x.type === 'build', project: pn, id: x.id, typeLabel: typeLabel(x.type), title: x.title || (x.type === 'build' ? (pn ? pn + ' build' : 'Build') : x.type ? (pn ? pn + ' \u00b7 ' : '') + typeLabel(x.type) : 'Work entry'), start: s, end: e, multi: last !== x.date, allDay: !!x.allDay, confirmed: x.status === 'confirmed', location: x.location || '', notes: x.notes || '', raw: x });
     });
     return out.sort(function (a, b) { return a.start - b.start; });
   }
@@ -57,9 +60,9 @@
   function form(x) {
     x = Object.assign({ date: ymd(new Date()), start: '09:00', end: '10:00' }, x || {});
     return '<form class="wc-form" id="wc-form"><div class="wc-grid">' +
-      '<label>Type<select name="type"><option value="">Appointment / task</option><option value="build"' + (x.type === 'build' ? ' selected' : '') + '>Build phase (on site)</option></select></label>' +
+      '<label>Type<select name="type">' + TYPES.map(function (t) { return '<option value="' + t[0] + '"' + ((x.type || '') === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>' +
       '<label>Project<select name="project"><option value="">None</option>' + projects.map(function (p) { return '<option value="' + esc(p.id) + '"' + (x.project === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="wc-wide">What<input name="title" placeholder="Tile selection with Nina, site visit, countertop template&hellip; (a build can leave this blank)" value="' + esc(x.title) + '"></label>' +
+      '<label class="wc-wide">What<input name="title" placeholder="Tile selection with Nina, site visit, countertop template&hellip; (can be blank for the job types above)" value="' + esc(x.title) + '"></label>' +
       '<label>Start date<input type="date" name="date" required value="' + esc(x.date) + '"></label>' +
       '<label>End date<input type="date" name="endDate" value="' + esc(x.endDate || x.date) + '"></label>' +
       '<label class="wc-check"><input type="checkbox" name="allDay"' + (x.allDay ? ' checked' : '') + '> All day</label>' +
@@ -112,7 +115,7 @@
       var k = ymd(it.start); if (k !== lastDay) { html += '<h3 class="wc-day">' + dayLabel(it.start) + '</h3>'; lastDay = k; }
       var sent = d.sent[it.id];
       html += '<div class="wc-item ' + it.kind + (it.build ? ' build' : '') + (it.confirmed ? '' : ' tent') + '" id="wc-' + esc(it.id).replace(/[^\w-]/g, '') + '"><div class="wc-time-col">' + (it.multi ? (it.allDay ? 'All day' : hm(it.start)) + '<small>through ' + it.end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (it.allDay ? '' : ', ' + hm(it.end)) + '</small>' : it.allDay ? 'All day' : hm(it.start) + '<small>' + hm(it.end) + '</small>') + '</div>' +
-        '<div class="wc-main"><span class="wc-tag">' + (it.kind === 'consult' ? 'Consult' : (it.build ? 'Build phase &middot; ' : '') + (it.confirmed ? 'Confirmed' : 'Tentative &middot; planning')) + (it.project && it.kind === 'mine' && !it.build ? ' &middot; ' + esc(it.project) : '') + '</span><b>' + esc(it.title) + '</b>' +
+        '<div class="wc-main"><span class="wc-tag">' + (it.kind === 'consult' ? 'Consult' : (it.typeLabel ? esc(it.typeLabel) + ' &middot; ' : '') + (it.confirmed ? 'Confirmed' : 'Tentative &middot; planning')) + (it.project && it.kind === 'mine' && !it.build && it.title.indexOf(it.project) < 0 ? ' &middot; ' + esc(it.project) : '') + '</span><b>' + esc(it.title) + '</b>' +
         (it.location ? '<span class="wc-loc">' + esc(it.location) + '</span>' : '') + (it.notes && it.kind === 'mine' ? '<p class="wc-notes">' + esc(it.notes) + '</p>' : '') + '</div>' +
         '<div class="wc-act">' +
         (!it.confirmed ? '<button type="button" class="ab-mini ghost" data-wc="confirm" data-id="' + esc(it.id) + '">Confirm</button>' :
