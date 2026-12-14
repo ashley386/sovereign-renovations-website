@@ -1,0 +1,131 @@
+/* Work calendar on the admin dashboard.
+   Shows lead consultations (from the Leads pipeline) and Ashley's own work entries.
+   Nothing goes to Google Calendar on its own: each entry has an "Add to Google Calendar" button that opens
+   Google Calendar pre-filled, and she clicks Save there. Entries are saved in the company record
+   ('sr-work-calendar' -> workCalendar), which only Ashley and Greg can read. */
+(function () {
+  var KEY = 'sr-work-calendar', TZ = 'America/New_York', CONSULT_MIN = 90;
+  var sec = document.getElementById('wc');
+  if (!sec) return;
+  var leads = [], showPast = false, editing = null;
+
+  function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object') return { entries: v.entries || [], sent: v.sent || {} }; } catch (e) {} return { entries: [], sent: {} }; }
+  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} draw(); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid() { return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parse(v) { if (!v) return null; var s = String(v).trim().replace(' ', 'T'); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += 'T00:00'; var d = new Date(s); return isNaN(d) ? null : d; }
+  function hm(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  function dayLabel(d) {
+    var t = new Date(); t.setHours(0, 0, 0, 0); var x = new Date(d); x.setHours(0, 0, 0, 0);
+    var diff = Math.round((x - t) / 864e5), base = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    return diff === 0 ? 'Today &middot; ' + base : diff === 1 ? 'Tomorrow &middot; ' + base : base;
+  }
+
+  // Everything on the calendar, as one list: consults from leads + her own entries.
+  function items() {
+    var d = load(), out = [];
+    leads.forEach(function (l) {
+      var s = parse(l.consult); if (!s || ['lost', 'ghosted', 'project'].indexOf(l.status) >= 0) return;
+      var hasTime = String(l.consult).length > 10, e = new Date(s.getTime() + CONSULT_MIN * 6e4);
+      out.push({ kind: 'consult', id: 'consult:' + l.id + ':' + l.consult, title: 'Consultation: ' + (l.name || 'Lead'), start: s, end: e, allDay: !hasTime,
+        location: l.address || '', notes: [l.phone ? 'Phone: ' + l.phone : '', l.message ? 'Their note: ' + l.message : ''].filter(Boolean).join('\n'), lead: l.id });
+    });
+    d.entries.forEach(function (x) {
+      var s = parse(x.date + (x.allDay ? '' : 'T' + (x.start || '09:00'))); if (!s) return;
+      var e = x.allDay ? s : parse(x.date + 'T' + (x.end || x.start || '10:00')); if (!x.allDay && (!e || e <= s)) e = new Date(s.getTime() + 36e5);
+      out.push({ kind: 'mine', id: x.id, title: x.title || 'Work entry', start: s, end: e, allDay: !!x.allDay, location: x.location || '', notes: x.notes || '', raw: x });
+    });
+    return out.sort(function (a, b) { return a.start - b.start; });
+  }
+
+  function gcalStamp(d) { return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00'; }
+  function gcalLink(it) {
+    var dates;
+    if (it.allDay) { var n = new Date(it.start); n.setDate(n.getDate() + 1); dates = ymd(it.start).replace(/-/g, '') + '/' + ymd(n).replace(/-/g, ''); }
+    else dates = gcalStamp(it.start) + '/' + gcalStamp(it.end);
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(it.title) + '&dates=' + dates +
+      (it.allDay ? '' : '&ctz=' + encodeURIComponent(TZ)) + '&details=' + encodeURIComponent(it.notes || '') + '&location=' + encodeURIComponent(it.location || '');
+  }
+
+  function form(x) {
+    x = x || { date: ymd(new Date()), start: '09:00', end: '10:00' };
+    return '<form class="wc-form" id="wc-form"><div class="wc-grid">' +
+      '<label class="wc-wide">What<input name="title" required placeholder="Tile selection with Nina, site visit, countertop template&hellip;" value="' + esc(x.title) + '"></label>' +
+      '<label>Date<input type="date" name="date" required value="' + esc(x.date) + '"></label>' +
+      '<label class="wc-check"><input type="checkbox" name="allDay"' + (x.allDay ? ' checked' : '') + '> All day</label>' +
+      '<label class="wc-time">Starts<input type="time" name="start" value="' + esc(x.start || '') + '"></label>' +
+      '<label class="wc-time">Ends<input type="time" name="end" value="' + esc(x.end || '') + '"></label>' +
+      '<label class="wc-wide">Where<input name="location" placeholder="Address or place (optional)" value="' + esc(x.location) + '"></label>' +
+      '<label class="wc-wide">Notes<textarea name="notes" rows="2" placeholder="Optional">' + esc(x.notes) + '</textarea></label>' +
+      '</div><div class="wc-form-act"><button class="sr-btn" type="submit">' + (x.id ? 'Save changes' : 'Add to work calendar') + '</button><button class="sr-btn ghost" type="button" data-wc="cancel">Cancel</button>' +
+      '<span class="ci-src">Saves here only. It goes to Google Calendar only when you click its button.</span></div></form>';
+  }
+
+  function draw() {
+    var d = load(), all = items(), today = new Date(); today.setHours(0, 0, 0, 0);
+    var list = all.filter(function (it) { return showPast ? it.start < today : (it.allDay ? it.start >= today : it.end >= today); });
+    if (showPast) list.reverse();
+    var past = all.filter(function (it) { return it.start < today; }).length;
+    var html = '<div class="ab-card-head"><h2>Work calendar</h2><div class="wc-head"><span class="ci-src">Consults from your leads, plus your own entries</span>' +
+      '<button class="ab-mini" type="button" data-wc="add">+ Add entry</button></div></div>';
+    if (editing) html += form(editing === 'new' ? null : editing);
+    if (!list.length) html += '<p class="wc-empty">' + (showPast ? 'Nothing earlier.' : 'Nothing coming up. Consults show here once a lead has a consult date, and your own entries once you add them.') + '</p>';
+    var lastDay = '';
+    list.forEach(function (it) {
+      var k = ymd(it.start); if (k !== lastDay) { html += '<h3 class="wc-day">' + dayLabel(it.start) + '</h3>'; lastDay = k; }
+      var sent = d.sent[it.id];
+      html += '<div class="wc-item ' + it.kind + '"><div class="wc-time-col">' + (it.allDay ? 'All day' : hm(it.start) + '<small>' + hm(it.end) + '</small>') + '</div>' +
+        '<div class="wc-main"><span class="wc-tag">' + (it.kind === 'consult' ? 'Consult' : 'My entry') + '</span><b>' + esc(it.title) + '</b>' +
+        (it.location ? '<span class="wc-loc">' + esc(it.location) + '</span>' : '') + (it.notes && it.kind === 'mine' ? '<p class="wc-notes">' + esc(it.notes) + '</p>' : '') + '</div>' +
+        '<div class="wc-act">' +
+        (sent ? '<span class="wc-sent">&#10003; Added to Google ' + esc(new Date(sent).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '</span><button type="button" class="wc-link" data-wc="unsent" data-id="' + esc(it.id) + '">Undo</button>'
+              : '<a class="ab-mini ghost wc-g" target="_blank" rel="noopener" href="' + esc(gcalLink(it)) + '" data-wc="gcal" data-id="' + esc(it.id) + '">Add to Google Calendar</a>') +
+        (it.kind === 'mine' ? '<button type="button" class="wc-link" data-wc="edit" data-id="' + esc(it.id) + '">Edit</button><button type="button" class="wc-link" data-wc="del" data-id="' + esc(it.id) + '">Delete</button>'
+                            : '<a class="wc-link" href="admin-lead.html?lead=' + encodeURIComponent(it.lead) + '">Lead</a>') +
+        '</div></div>';
+    });
+    if (past || showPast) html += '<button type="button" class="wc-link wc-past" data-wc="past">' + (showPast ? '&larr; Back to upcoming' : 'Show earlier (' + past + ')') + '</button>';
+    sec.innerHTML = html;
+    var f = document.getElementById('wc-form');
+    if (f) {
+      var tog = function () { f.querySelectorAll('.wc-time').forEach(function (l) { l.hidden = f.allDay.checked; }); };
+      f.allDay.addEventListener('change', tog); tog();
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var x = editing && editing !== 'new' ? editing : { id: uid() };
+        ['title', 'date', 'start', 'end', 'location', 'notes'].forEach(function (k) { x[k] = f[k].value.trim(); }); x.allDay = f.allDay.checked;
+        var dd = load(), i = dd.entries.findIndex(function (y) { return y.id === x.id; });
+        if (i >= 0) { dd.entries[i] = x; var old = Object.keys(dd.sent).filter(function (k) { return k === x.id; }); old.forEach(function (k) { delete dd.sent[k]; }); } else dd.entries.push(x);
+        editing = null; save(dd);
+      });
+      f.title.focus();
+    }
+  }
+
+  sec.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-wc]'); if (!b) return;
+    var act = b.dataset.wc, id = b.dataset.id, d = load();
+    if (act === 'gcal') { d.sent[id] = new Date().toISOString(); setTimeout(function () { save(d); }, 50); return; }   // link opens Google Calendar in a new tab
+    e.preventDefault();
+    if (act === 'add') { editing = 'new'; draw(); }
+    else if (act === 'cancel') { editing = null; draw(); }
+    else if (act === 'past') { showPast = !showPast; draw(); }
+    else if (act === 'unsent') { delete d.sent[id]; save(d); }
+    else if (act === 'edit') { editing = Object.assign({}, d.entries.find(function (x) { return x.id === id; })); draw(); sec.scrollIntoView({ behavior: 'smooth' }); }
+    else if (act === 'del') {
+      var x = d.entries.find(function (y) { return y.id === id; }); if (!x) return;
+      if (!confirm('Delete "' + (x.title || 'this entry') + '" from your work calendar? If you already added it to Google Calendar, it stays there.')) return;
+      d.entries = d.entries.filter(function (y) { return y.id !== id; }); delete d.sent[id]; save(d);
+    }
+  });
+
+  function start() {
+    var P = window.SRPortal;
+    if (P && P.mode === 'live') P.api('leads').then(function (j) { leads = j.leads || []; draw(); }).catch(draw);
+    draw();
+  }
+  if (window.SRPortal) start(); else document.addEventListener('sr-portal-ready', start);
+  draw();
+})();
