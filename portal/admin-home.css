@@ -218,3 +218,9 @@ a.ah-proj:hover { border-color: var(--sr-ink); }
   .wc-mhead b { min-width: 0; font-size: 18px; }
   .wc-legend { margin-left: 0; width: 100%; }
 }
+.wc-legend i.build { background: #2f2c28; }
+.wc-chip.build { background: #2f2c28; color: #fff; }
+.wc-chip.tent.build { background: #fff; color: #2f2c28; border: 1px dashed #2f2c28; }
+.wc-item.build { border-left-color: #2f2c28; }
+.wc-item.build .wc-tag { color: #2f2c28; }
+.wc-grid select { font: inherit; font-size: 15px; text-transform: none; letter-spacing: 0; padding: 9px 8px; border: 1px solid var(--sr-rule); background: #fff; color: var(--sr-ink); }

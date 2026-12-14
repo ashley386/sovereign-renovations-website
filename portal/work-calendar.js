@@ -7,7 +7,8 @@
   var KEY = 'sr-work-calendar', TZ = 'America/New_York', CONSULT_MIN = 90;
   var sec = document.getElementById('wc');
   if (!sec) return;
-  var leads = [], showPast = false, editing = null;
+  var leads = [], projects = [], showPast = false, editing = null;
+  function projName(id) { var p = projects.filter(function (q) { return q.id === id; })[0]; return p ? p.name : ''; }
   var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
 
   function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object') return { entries: v.entries || [], sent: v.sent || {}, invite: v.invite || '' }; } catch (e) {} return { entries: [], sent: {}, invite: '' }; }
@@ -35,8 +36,10 @@
     });
     d.entries.forEach(function (x) {
       var s = parse(x.date + (x.allDay ? '' : 'T' + (x.start || '09:00'))); if (!s) return;
-      var e = x.allDay ? s : parse(x.date + 'T' + (x.end || x.start || '10:00')); if (!x.allDay && (!e || e <= s)) e = new Date(s.getTime() + 36e5);
-      out.push({ kind: 'mine', id: x.id, title: x.title || 'Work entry', start: s, end: e, allDay: !!x.allDay, confirmed: x.status === 'confirmed', location: x.location || '', notes: x.notes || '', raw: x });
+      var last = x.endDate && x.endDate > x.date ? x.endDate : x.date;
+      var e = x.allDay ? parse(last) : parse(last + 'T' + (x.end || x.start || '10:00')); if (!x.allDay && (!e || e <= s)) e = new Date(s.getTime() + 36e5);
+      var pn = projName(x.project) || x.projectName || '';
+      out.push({ kind: 'mine', build: x.type === 'build', project: pn, id: x.id, title: x.title || (x.type === 'build' ? (pn ? pn + ' build' : 'Build') : 'Work entry'), start: s, end: e, multi: last !== x.date, allDay: !!x.allDay, confirmed: x.status === 'confirmed', location: x.location || '', notes: x.notes || '', raw: x });
     });
     return out.sort(function (a, b) { return a.start - b.start; });
   }
@@ -45,7 +48,7 @@
   function guests() { return load().invite.split(/[,;\s]+/).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }); }
   function gcalLink(it) {
     var dates, g = guests();
-    if (it.allDay) { var n = new Date(it.start); n.setDate(n.getDate() + 1); dates = ymd(it.start).replace(/-/g, '') + '/' + ymd(n).replace(/-/g, ''); }
+    if (it.allDay) { var n = new Date(it.end); n.setDate(n.getDate() + 1); dates = ymd(it.start).replace(/-/g, '') + '/' + ymd(n).replace(/-/g, ''); }
     else dates = gcalStamp(it.start) + '/' + gcalStamp(it.end);
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(it.title) + '&dates=' + dates +
       (it.allDay ? '' : '&ctz=' + encodeURIComponent(TZ)) + '&details=' + encodeURIComponent(it.notes || '') + '&location=' + encodeURIComponent(it.location || '') + (g.length ? '&add=' + encodeURIComponent(g.join(',')) : '');
@@ -54,8 +57,11 @@
   function form(x) {
     x = Object.assign({ date: ymd(new Date()), start: '09:00', end: '10:00' }, x || {});
     return '<form class="wc-form" id="wc-form"><div class="wc-grid">' +
-      '<label class="wc-wide">What<input name="title" required placeholder="Tile selection with Nina, site visit, countertop template&hellip;" value="' + esc(x.title) + '"></label>' +
-      '<label>Date<input type="date" name="date" required value="' + esc(x.date) + '"></label>' +
+      '<label>Type<select name="type"><option value="">Appointment / task</option><option value="build"' + (x.type === 'build' ? ' selected' : '') + '>Build phase (on site)</option></select></label>' +
+      '<label>Project<select name="project"><option value="">None</option>' + projects.map(function (p) { return '<option value="' + esc(p.id) + '"' + (x.project === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="wc-wide">What<input name="title" placeholder="Tile selection with Nina, site visit, countertop template&hellip; (a build can leave this blank)" value="' + esc(x.title) + '"></label>' +
+      '<label>Start date<input type="date" name="date" required value="' + esc(x.date) + '"></label>' +
+      '<label>End date<input type="date" name="endDate" value="' + esc(x.endDate || x.date) + '"></label>' +
       '<label class="wc-check"><input type="checkbox" name="allDay"' + (x.allDay ? ' checked' : '') + '> All day</label>' +
       '<label class="wc-time">Starts<input type="time" name="start" value="' + esc(x.start || '') + '"></label>' +
       '<label class="wc-time">Ends<input type="time" name="end" value="' + esc(x.end || '') + '"></label>' +
@@ -69,11 +75,11 @@
   function monthGrid(all) {
     var first = new Date(month), y = first.getFullYear(), m = first.getMonth(), todayK = ymd(new Date());
     var startCell = new Date(y, m, 1 - first.getDay()), byDay = {};
-    all.forEach(function (it) { var k = ymd(it.start); (byDay[k] = byDay[k] || []).push(it); });
+    all.forEach(function (it) { var c = new Date(it.start); c.setHours(0, 0, 0, 0); var stop = new Date(it.end); for (var g = 0; g < 62 && c <= stop; g++) { var k = ymd(c); (byDay[k] = byDay[k] || []).push(it); c.setDate(c.getDate() + 1); } });
     var h = '<div class="wc-month"><div class="wc-mhead"><button type="button" class="wc-nav" data-wc="prev" aria-label="Previous month">&lsaquo;</button>' +
       '<b>' + first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</b>' +
       '<button type="button" class="wc-nav" data-wc="next" aria-label="Next month">&rsaquo;</button><button type="button" class="wc-link" data-wc="today">Today</button>' +
-      '<span class="wc-legend"><i class="consult"></i>Consult <i class="mine"></i>Confirmed <i class="tent"></i>Tentative</span></div>' +
+      '<span class="wc-legend"><i class="consult"></i>Consult <i class="build"></i>Build <i class="mine"></i>Confirmed <i class="tent"></i>Tentative</span></div>' +
       '<div class="wc-grid7">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (n) { return '<span class="wc-dow">' + n + '</span>'; }).join('');
     for (var i = 0; i < 42; i++) {
       var c = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i), k = ymd(c), list = byDay[k] || [];
@@ -81,7 +87,7 @@
       h += '<div class="wc-cell' + (c.getMonth() !== m ? ' out' : '') + (k === todayK ? ' today' : '') + '" data-wc="day" data-date="' + k + '" title="Add something on ' + esc(c.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '">' +
         '<span class="wc-dnum">' + c.getDate() + '</span>' +
         list.slice(0, 3).map(function (it) {
-          return '<button type="button" class="wc-chip ' + (it.kind === 'consult' ? 'consult' : it.confirmed ? 'mine' : 'tent') + '" data-wc="chip" data-id="' + esc(it.id) + '" title="' + esc(it.title) + '">' +
+          return '<button type="button" class="wc-chip ' + (it.kind === 'consult' ? 'consult' : !it.confirmed ? 'tent' + (it.build ? ' build' : '') : it.build ? 'build' : 'mine') + '" data-wc="chip" data-id="' + esc(it.id) + '" title="' + esc(it.title) + '">' +
             (it.allDay ? '' : '<em>' + hm(it.start).replace(':00', '').replace(' ', '').toLowerCase() + '</em> ') + esc(it.title.replace(/^Consultation: /, '')) + '</button>';
         }).join('') + (list.length > 3 ? '<span class="wc-more">+' + (list.length - 3) + ' more</span>' : '') + '</div>';
     }
@@ -90,9 +96,9 @@
 
   function draw() {
     var d = load(), all = items(), today = new Date(); today.setHours(0, 0, 0, 0);
-    var list = all.filter(function (it) { return showPast ? it.start < today : (it.allDay ? it.start >= today : it.end >= today); });
+    var list = all.filter(function (it) { return showPast ? it.end < today : it.end >= today; });
     if (showPast) list.reverse();
-    var past = all.filter(function (it) { return it.start < today; }).length;
+    var past = all.filter(function (it) { return it.end < today; }).length;
     var html = '<div class="ab-card-head"><h2>Work calendar</h2><div class="wc-head"><span class="ci-src">Consults from your leads, plus your own entries</span>' +
       '<button class="ab-mini" type="button" data-wc="add">+ Add entry</button></div></div>' +
       '<label class="wc-invite">Always invite <input type="text" id="wc-invite" placeholder="Email, or several separated by commas" value="' + esc(d.invite) + '"></label>' +
@@ -105,8 +111,8 @@
     list.forEach(function (it) {
       var k = ymd(it.start); if (k !== lastDay) { html += '<h3 class="wc-day">' + dayLabel(it.start) + '</h3>'; lastDay = k; }
       var sent = d.sent[it.id];
-      html += '<div class="wc-item ' + it.kind + (it.confirmed ? '' : ' tent') + '" id="wc-' + esc(it.id).replace(/[^\w-]/g, '') + '"><div class="wc-time-col">' + (it.allDay ? 'All day' : hm(it.start) + '<small>' + hm(it.end) + '</small>') + '</div>' +
-        '<div class="wc-main"><span class="wc-tag">' + (it.kind === 'consult' ? 'Consult' : it.confirmed ? 'Confirmed' : 'Tentative &middot; planning') + '</span><b>' + esc(it.title) + '</b>' +
+      html += '<div class="wc-item ' + it.kind + (it.build ? ' build' : '') + (it.confirmed ? '' : ' tent') + '" id="wc-' + esc(it.id).replace(/[^\w-]/g, '') + '"><div class="wc-time-col">' + (it.multi ? (it.allDay ? 'All day' : hm(it.start)) + '<small>through ' + it.end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + (it.allDay ? '' : ', ' + hm(it.end)) + '</small>' : it.allDay ? 'All day' : hm(it.start) + '<small>' + hm(it.end) + '</small>') + '</div>' +
+        '<div class="wc-main"><span class="wc-tag">' + (it.kind === 'consult' ? 'Consult' : (it.build ? 'Build phase &middot; ' : '') + (it.confirmed ? 'Confirmed' : 'Tentative &middot; planning')) + (it.project && it.kind === 'mine' && !it.build ? ' &middot; ' + esc(it.project) : '') + '</span><b>' + esc(it.title) + '</b>' +
         (it.location ? '<span class="wc-loc">' + esc(it.location) + '</span>' : '') + (it.notes && it.kind === 'mine' ? '<p class="wc-notes">' + esc(it.notes) + '</p>' : '') + '</div>' +
         '<div class="wc-act">' +
         (!it.confirmed ? '<button type="button" class="ab-mini ghost" data-wc="confirm" data-id="' + esc(it.id) + '">Confirm</button>' :
@@ -124,10 +130,12 @@
     if (f) {
       var tog = function () { f.querySelectorAll('.wc-time').forEach(function (l) { l.hidden = f.allDay.checked; }); };
       f.allDay.addEventListener('change', tog); tog();
+      f.type.addEventListener('change', function () { if (f.type.value === 'build') { f.allDay.checked = true; tog(); if (f.endDate.value <= f.date.value) f.endDate.focus(); } });
       f.addEventListener('submit', function (e) {
         e.preventDefault();
         var x = editing && editing.id ? editing : { id: uid() };
-        ['title', 'date', 'start', 'end', 'location', 'notes'].forEach(function (k) { x[k] = f[k].value.trim(); }); x.allDay = f.allDay.checked;
+        ['title', 'date', 'endDate', 'start', 'end', 'location', 'notes'].forEach(function (k) { x[k] = f[k].value.trim(); }); x.allDay = f.allDay.checked; x.type = f.type.value; x.project = f.project.value; x.projectName = projName(x.project);
+        if (!x.endDate || x.endDate < x.date) x.endDate = x.date;
         x.status = f.confirmed.checked ? 'confirmed' : 'tentative';
         var dd = load(), i = dd.entries.findIndex(function (y) { return y.id === x.id; });
         if (i >= 0) { dd.entries[i] = x; var old = Object.keys(dd.sent).filter(function (k) { return k === x.id; }); old.forEach(function (k) { delete dd.sent[k]; }); } else dd.entries.push(x);
@@ -167,6 +175,7 @@
 
   function start() {
     var P = window.SRPortal;
+    if (P && P.mode === 'live') P.api('projects').then(function (j) { projects = (j.projects || []).filter(function (q) { return q.id && q.id !== 'company'; }); draw(); }).catch(function () {});
     if (P && P.mode === 'live') P.api('leads').then(function (j) { leads = j.leads || []; draw(); }).catch(draw);
     draw();
   }
