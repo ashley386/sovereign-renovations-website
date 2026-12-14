@@ -8,6 +8,7 @@
   var sec = document.getElementById('wc');
   if (!sec) return;
   var leads = [], showPast = false, editing = null;
+  var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
 
   function load() { try { var v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object') return { entries: v.entries || [], sent: v.sent || {}, invite: v.invite || '' }; } catch (e) {} return { entries: [], sent: {}, invite: '' }; }
   function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} draw(); }
@@ -30,12 +31,12 @@
       var s = parse(l.consult); if (!s || ['lost', 'ghosted', 'project'].indexOf(l.status) >= 0) return;
       var hasTime = String(l.consult).length > 10, e = new Date(s.getTime() + CONSULT_MIN * 6e4);
       out.push({ kind: 'consult', id: 'consult:' + l.id + ':' + l.consult, title: 'Consultation: ' + (l.name || 'Lead'), start: s, end: e, allDay: !hasTime,
-        location: l.address || '', notes: [l.phone ? 'Phone: ' + l.phone : '', l.message ? 'Their note: ' + l.message : ''].filter(Boolean).join('\n'), lead: l.id });
+        confirmed: true, location: l.address || '', notes: [l.phone ? 'Phone: ' + l.phone : '', l.message ? 'Their note: ' + l.message : ''].filter(Boolean).join('\n'), lead: l.id });
     });
     d.entries.forEach(function (x) {
       var s = parse(x.date + (x.allDay ? '' : 'T' + (x.start || '09:00'))); if (!s) return;
       var e = x.allDay ? s : parse(x.date + 'T' + (x.end || x.start || '10:00')); if (!x.allDay && (!e || e <= s)) e = new Date(s.getTime() + 36e5);
-      out.push({ kind: 'mine', id: x.id, title: x.title || 'Work entry', start: s, end: e, allDay: !!x.allDay, location: x.location || '', notes: x.notes || '', raw: x });
+      out.push({ kind: 'mine', id: x.id, title: x.title || 'Work entry', start: s, end: e, allDay: !!x.allDay, confirmed: x.status === 'confirmed', location: x.location || '', notes: x.notes || '', raw: x });
     });
     return out.sort(function (a, b) { return a.start - b.start; });
   }
@@ -51,7 +52,7 @@
   }
 
   function form(x) {
-    x = x || { date: ymd(new Date()), start: '09:00', end: '10:00' };
+    x = Object.assign({ date: ymd(new Date()), start: '09:00', end: '10:00' }, x || {});
     return '<form class="wc-form" id="wc-form"><div class="wc-grid">' +
       '<label class="wc-wide">What<input name="title" required placeholder="Tile selection with Nina, site visit, countertop template&hellip;" value="' + esc(x.title) + '"></label>' +
       '<label>Date<input type="date" name="date" required value="' + esc(x.date) + '"></label>' +
@@ -59,9 +60,32 @@
       '<label class="wc-time">Starts<input type="time" name="start" value="' + esc(x.start || '') + '"></label>' +
       '<label class="wc-time">Ends<input type="time" name="end" value="' + esc(x.end || '') + '"></label>' +
       '<label class="wc-wide">Where<input name="location" placeholder="Address or place (optional)" value="' + esc(x.location) + '"></label>' +
+      '<label class="wc-check wc-wide"><input type="checkbox" name="confirmed"' + (x.status === 'confirmed' ? ' checked' : '') + '> Confirmed <span class="wc-hint">Leave unchecked while it&rsquo;s still tentative or in planning</span></label>' +
       '<label class="wc-wide">Notes<textarea name="notes" rows="2" placeholder="Optional">' + esc(x.notes) + '</textarea></label>' +
       '</div><div class="wc-form-act"><button class="sr-btn" type="submit">' + (x.id ? 'Save changes' : 'Add to work calendar') + '</button><button class="sr-btn ghost" type="button" data-wc="cancel">Cancel</button>' +
       '<span class="ci-src">Saves here only. It goes to Google Calendar only when you click its button.</span></div></form>';
+  }
+
+  function monthGrid(all) {
+    var first = new Date(month), y = first.getFullYear(), m = first.getMonth(), todayK = ymd(new Date());
+    var startCell = new Date(y, m, 1 - first.getDay()), byDay = {};
+    all.forEach(function (it) { var k = ymd(it.start); (byDay[k] = byDay[k] || []).push(it); });
+    var h = '<div class="wc-month"><div class="wc-mhead"><button type="button" class="wc-nav" data-wc="prev" aria-label="Previous month">&lsaquo;</button>' +
+      '<b>' + first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + '</b>' +
+      '<button type="button" class="wc-nav" data-wc="next" aria-label="Next month">&rsaquo;</button><button type="button" class="wc-link" data-wc="today">Today</button>' +
+      '<span class="wc-legend"><i class="consult"></i>Consult <i class="mine"></i>Confirmed <i class="tent"></i>Tentative</span></div>' +
+      '<div class="wc-grid7">' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (n) { return '<span class="wc-dow">' + n + '</span>'; }).join('');
+    for (var i = 0; i < 42; i++) {
+      var c = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i), k = ymd(c), list = byDay[k] || [];
+      if (i === 35 && c.getMonth() !== m) break;
+      h += '<div class="wc-cell' + (c.getMonth() !== m ? ' out' : '') + (k === todayK ? ' today' : '') + '" data-wc="day" data-date="' + k + '" title="Add something on ' + esc(c.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '">' +
+        '<span class="wc-dnum">' + c.getDate() + '</span>' +
+        list.slice(0, 3).map(function (it) {
+          return '<button type="button" class="wc-chip ' + (it.kind === 'consult' ? 'consult' : it.confirmed ? 'mine' : 'tent') + '" data-wc="chip" data-id="' + esc(it.id) + '" title="' + esc(it.title) + '">' +
+            (it.allDay ? '' : '<em>' + hm(it.start).replace(':00', '').replace(' ', '').toLowerCase() + '</em> ') + esc(it.title.replace(/^Consultation: /, '')) + '</button>';
+        }).join('') + (list.length > 3 ? '<span class="wc-more">+' + (list.length - 3) + ' more</span>' : '') + '</div>';
+    }
+    return h + '</div><p class="wc-tip">Click a day to add something on it.</p></div>';
   }
 
   function draw() {
@@ -73,19 +97,22 @@
       '<button class="ab-mini" type="button" data-wc="add">+ Add entry</button></div></div>' +
       '<label class="wc-invite">Always invite <input type="text" id="wc-invite" placeholder="Email, or several separated by commas" value="' + esc(d.invite) + '"></label>' +
       '<p class="wc-invite-note">Added as guests when you click Add to Google Calendar. Google asks whether to send them the invitation when you save.</p>';
+    html += monthGrid(all);
     if (editing) html += form(editing === 'new' ? null : editing);
+    html += '<h3 class="wc-sub">' + (showPast ? 'Earlier' : 'Coming up') + '</h3>';
     if (!list.length) html += '<p class="wc-empty">' + (showPast ? 'Nothing earlier.' : 'Nothing coming up. Consults show here once a lead has a consult date, and your own entries once you add them.') + '</p>';
     var lastDay = '';
     list.forEach(function (it) {
       var k = ymd(it.start); if (k !== lastDay) { html += '<h3 class="wc-day">' + dayLabel(it.start) + '</h3>'; lastDay = k; }
       var sent = d.sent[it.id];
-      html += '<div class="wc-item ' + it.kind + '"><div class="wc-time-col">' + (it.allDay ? 'All day' : hm(it.start) + '<small>' + hm(it.end) + '</small>') + '</div>' +
-        '<div class="wc-main"><span class="wc-tag">' + (it.kind === 'consult' ? 'Consult' : 'My entry') + '</span><b>' + esc(it.title) + '</b>' +
+      html += '<div class="wc-item ' + it.kind + (it.confirmed ? '' : ' tent') + '" id="wc-' + esc(it.id).replace(/[^\w-]/g, '') + '"><div class="wc-time-col">' + (it.allDay ? 'All day' : hm(it.start) + '<small>' + hm(it.end) + '</small>') + '</div>' +
+        '<div class="wc-main"><span class="wc-tag">' + (it.kind === 'consult' ? 'Consult' : it.confirmed ? 'Confirmed' : 'Tentative &middot; planning') + '</span><b>' + esc(it.title) + '</b>' +
         (it.location ? '<span class="wc-loc">' + esc(it.location) + '</span>' : '') + (it.notes && it.kind === 'mine' ? '<p class="wc-notes">' + esc(it.notes) + '</p>' : '') + '</div>' +
         '<div class="wc-act">' +
-        (sent ? '<span class="wc-sent">&#10003; Added to Google ' + esc(new Date(sent).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '</span><button type="button" class="wc-link" data-wc="unsent" data-id="' + esc(it.id) + '">Undo</button>'
+        (!it.confirmed ? '<button type="button" class="ab-mini ghost" data-wc="confirm" data-id="' + esc(it.id) + '">Confirm</button>' :
+         sent ? '<span class="wc-sent">&#10003; Added to Google ' + esc(new Date(sent).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '</span><button type="button" class="wc-link" data-wc="unsent" data-id="' + esc(it.id) + '">Undo</button>'
               : '<a class="ab-mini ghost wc-g" target="_blank" rel="noopener" href="' + esc(gcalLink(it)) + '" data-wc="gcal" data-id="' + esc(it.id) + '">Add to Google Calendar</a>') +
-        (it.kind === 'mine' ? '<button type="button" class="wc-link" data-wc="edit" data-id="' + esc(it.id) + '">Edit</button><button type="button" class="wc-link" data-wc="del" data-id="' + esc(it.id) + '">Delete</button>'
+        (it.kind === 'mine' ? (it.confirmed && !sent ? '<button type="button" class="wc-link" data-wc="tentative" data-id="' + esc(it.id) + '">Back to tentative</button>' : '') + '<button type="button" class="wc-link" data-wc="edit" data-id="' + esc(it.id) + '">Edit</button><button type="button" class="wc-link" data-wc="del" data-id="' + esc(it.id) + '">Delete</button>'
                             : '<a class="wc-link" href="admin-lead.html?lead=' + encodeURIComponent(it.lead) + '">Lead</a>') +
         '</div></div>';
     });
@@ -99,8 +126,9 @@
       f.allDay.addEventListener('change', tog); tog();
       f.addEventListener('submit', function (e) {
         e.preventDefault();
-        var x = editing && editing !== 'new' ? editing : { id: uid() };
+        var x = editing && editing.id ? editing : { id: uid() };
         ['title', 'date', 'start', 'end', 'location', 'notes'].forEach(function (k) { x[k] = f[k].value.trim(); }); x.allDay = f.allDay.checked;
+        x.status = f.confirmed.checked ? 'confirmed' : 'tentative';
         var dd = load(), i = dd.entries.findIndex(function (y) { return y.id === x.id; });
         if (i >= 0) { dd.entries[i] = x; var old = Object.keys(dd.sent).filter(function (k) { return k === x.id; }); old.forEach(function (k) { delete dd.sent[k]; }); } else dd.entries.push(x);
         editing = null; save(dd);
@@ -114,6 +142,17 @@
     var act = b.dataset.wc, id = b.dataset.id, d = load();
     if (act === 'gcal') { d.sent[id] = new Date().toISOString(); setTimeout(function () { save(d); }, 50); return; }   // link opens Google Calendar in a new tab
     e.preventDefault();
+    if (act === 'chip') {
+      e.stopPropagation();
+      var it = items().filter(function (z) { return z.id === id; })[0]; if (!it) return;
+      if (it.kind === 'mine') { editing = Object.assign({}, it.raw); draw(); var fm = document.getElementById('wc-form'); if (fm) fm.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      else { var row = document.getElementById('wc-' + id.replace(/[^\w-]/g, '')); if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' }); else location.href = 'admin-lead.html?lead=' + encodeURIComponent(it.lead); }
+      return;
+    }
+    if (act === 'day') { editing = { date: b.dataset.date }; draw(); var fd = document.getElementById('wc-form'); if (fd) fd.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (act === 'prev' || act === 'next') { month.setMonth(month.getMonth() + (act === 'next' ? 1 : -1)); draw(); return; }
+    if (act === 'today') { month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0); draw(); return; }
+    if (act === 'confirm' || act === 'tentative') { var en = d.entries.filter(function (z) { return z.id === id; })[0]; if (en) { en.status = act === 'confirm' ? 'confirmed' : 'tentative'; save(d); } return; }
     if (act === 'add') { editing = 'new'; draw(); }
     else if (act === 'cancel') { editing = null; draw(); }
     else if (act === 'past') { showPast = !showPast; draw(); }
