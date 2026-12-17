@@ -24,7 +24,7 @@ body.still #top,body.still #bar,body.still #walk{display:none}
 <div class="h">Drag to look around · tap the floor to walk there · or use the arrows</div></div></div>
 <div id="walk"><button id="fw" aria-label="Walk forward">&#8593;</button><button id="bk" aria-label="Walk back">&#8595;</button></div>
 <div id="bar">
-<button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Pony wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
+<button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Knee wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
 <script type="module">
@@ -153,47 +153,47 @@ box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4
   const k=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),M.metal); k.position.set(2,36,-25.5); g.add(k); }
 // baseboards (stop at the shower tile)
 const bb=(x1,x2,z1,z2)=>box(x1,x2,0,5,z1,z2,M.trim,false);
-bb(0,0.6,WC.z1,28.5); bb(0,0.6,67.5,D); bb(0,40,D-0.6,D); bb(W-0.6,W,0,72); bb(WC.x2+3.5,38.5,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
+bb(0,0.6,WC.z1,28.5); bb(W-0.6,W,0,68); bb(WC.x2+3.5,38.5,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
 
-// ---------- curbless shower: x 46..112, z 72..110.5 ----------
-const SX=40, SZ=66;
+// ---------- walk-in zero-entry shower along the old tub wall: x 0..112, z 68..110.5 ----------
+// shower head on the left wall (x=0); knee wall with glass on top beside it; open walk-in toward the far wall
+const SX=0, SZ=68;
 const sfTex=floorTex.clone(); sfTex.repeat.set((W-SX)/96.2,(D-SZ)/48.2); const sf=new THREE.Mesh(new THREE.PlaneGeometry(W-SX,D-SZ),new THREE.MeshStandardMaterial({map:sfTex,roughness:0.85})); sf.rotation.x=-Math.PI/2; sf.position.set((SX+W)/2,0.06,(SZ+D)/2); sf.receiveShadow=true;
 scene.add(sf);
-box(SX+4,W-2,0.07,0.2,D-4.5,D-2,new THREE.MeshStandardMaterial({color:'#8d8a85',metalness:0.8,roughness:0.4}),false); // linear drain along the back wall
-// knee wall with niche (6" thick, 42" tall) on the left side of the shower
-// pony wall where the old tub's shower door was: 6" thick, 42" tall, x 72..112, with a niche on the shower side
-const KH=42, PX1=72, PZ1=SZ, PZ2=SZ+6;
-box(PX1,W,0,KH,PZ1,PZ2,marbleMat(W-PX1,KH)); box(PX1-0.5,W,KH,KH+1.2,PZ1-0.5,PZ2+0.5,M.counter);
-{ const nm=new THREE.MeshStandardMaterial({color:'#d6d2cb',roughness:0.4}); box(84,100,24,36,PZ2-4,PZ2+0.05,nm,false); box(84,100,23.5,24,PZ2-4,PZ2+0.1,M.counter,false); }
+box(4,W-4,0.07,0.2,D-4.5,D-2,new THREE.MeshStandardMaterial({color:'#8d8a85',metalness:0.8,roughness:0.4}),false); // linear drain along the back wall
+// knee wall at the shower-head end: 6" thick, 42" tall, x 0..36, with a niche on the shower side
+const KH=42, PX2=36, PZ1=SZ, PZ2=SZ+6;
+box(0,PX2,0,KH,PZ1,PZ2,marbleMat(PX2,KH)); box(0,PX2+0.5,KH,KH+1.2,PZ1-0.5,PZ2+0.5,M.counter);
+{ const nm=new THREE.MeshStandardMaterial({color:'#d6d2cb',roughness:0.4}); box(10,26,24,36,PZ2-4,PZ2+0.05,nm,false); box(10,26,23.5,24,PZ2-4,PZ2+0.1,M.counter,false); }
 // tile to 84" inside the shower
 const TH=84;
 plane(W-SX,TH,marbleMat(W-SX,TH),[(SX+W)/2,TH/2,D-0.05],Math.PI);    // back wall (window wall)
 plane(D-SZ,TH,marbleMat(D-SZ,TH),[W-0.05,TH/2,(SZ+D)/2],-Math.PI/2); // far wall
+plane(D-SZ,TH,marbleMat(D-SZ,TH),[0.05,TH/2,(SZ+D)/2],Math.PI/2);    // left wall (shower head wall)
 // re-cover the window opening area with the window (tile stops at the sash)
 box(60,108,54,84,D-0.3,D,new THREE.MeshStandardMaterial({color:'#dfe9ee',emissive:'#e8f0f4',emissiveIntensity:0.9}),false);
 box(60,108,54,55.6,D-0.8,D,M.trim,false); box(60,108,82.4,84,D-0.8,D,M.trim,false); box(60,61.6,54,84,D-0.8,D,M.trim,false); box(106.4,108,54,84,D-0.8,D,M.trim,false); box(60,108,68.2,69.8,D-1,D,M.trim,false); box(83.2,84.8,54,84,D-0.8,D,M.trim,false);
 // glass: on top of the knee wall, and one fixed panel at the front; open 36" entry, no door, no curb
 function glassX(z,x1,x2,y1,y2){ box(x1,x2,y1,y2,z-0.2,z+0.2,M.glass,false); box(x1,x2,y2-0.25,y2,z-0.25,z+0.25,M.glassEdge,false); box(x1,x2,y1,y1+0.6,z-0.6,z+0.6,M.metal,false); }
 function glassZ(x,z1,z2,y1,y2){ box(x-0.2,x+0.2,y1,y2,z1,z2,M.glass,false); box(x-0.25,x+0.25,y2-0.25,y2,z1,z2,M.glassEdge,false); box(x-0.6,x+0.6,y1,y1+0.6,z1,z2,M.metal,false); }
-glassX((PZ1+PZ2)/2,PX1,W-0.5,KH+1.2,78);   // glass on top of the pony wall
-glassZ(SX,SZ+0.5,D-1,0,78);                 // fixed glass at the open end; zero-entry opening x 40..72
-// fixtures on the far wall (x=112): valve near the entry, shower head, handheld on a slide bar
-cyl(3.4,0.6,M.metal,[W-0.4,40,84],'x'); box(W-2.4,W-0.6,39.6,40.4,83,88,M.metal,false);
+glassX((PZ1+PZ2)/2,0.5,PX2,KH+1.2,78);   // the only glass: on top of the knee wall; walk-in, no door, no end panel
+// fixtures on the left wall (x=0): valve, shower head, handheld on a slide bar
+cyl(3.4,0.6,M.metal,[0.4,40,82],'x'); box(0.6,2.4,39.6,40.4,77,82,M.metal,false);
 { const seg=(a,b,rA,rB)=>{ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length();
     const m=new THREE.Mesh(new THREE.CylinderGeometry(rB,rA,L,24),M.metal); m.position.copy(A).addScaledVector(d,0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); m.castShadow=true; scene.add(m); };
-  seg([W,78,92],[W-0.5,78,92],1.4,1.4); seg([W-0.5,78,92],[W-6,76.4,92],0.42,0.42); seg([W-5.8,76.5,92],[W-7.6,74.6,92],0.8,2.1);
+  seg([0,78,90],[0.5,78,90],1.4,1.4); seg([0.5,78,90],[6,76.4,90],0.42,0.42); seg([5.8,76.5,90],[7.6,74.6,90],0.8,2.1);
   // slide bar + handheld + hose
-  seg([W-1.6,36,100],[W-1.6,72,100],0.45,0.45); box(W-1.6,W,35,37,99,101,M.metal,false); box(W-1.6,W,71,73,99,101,M.metal,false);
-  seg([W-2.6,58,100],[W-5,64,100],0.9,1.5); }
+  seg([1.6,36,99],[1.6,72,99],0.45,0.45); box(0,1.6,35,37,98,100,M.metal,false); box(0,1.6,71,73,98,100,M.metal,false);
+  seg([2.6,58,99],[5,64,99],0.9,1.5); }
 // grab bars: horizontal on the back wall, vertical at the entry on the far wall
 function grab(a,b){ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length();
   const m=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,L,20),M.metal); m.position.copy(A).addScaledVector(d,0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); m.castShadow=true; scene.add(m);
   for(const P of [A,B]){ const f=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,2.4,20),M.metal); f.position.copy(P); scene.add(f); } }
-grab([60,34,D-2.2],[100,34,D-2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
-grab([W-2.2,32,80],[W-2.2,60,80]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.z=Math.PI/2); }
-// grab bars on both faces of the pony wall
-grab([76,33,PZ1-2.2],[106,33,PZ1-2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
-grab([76,33,PZ2+2.2],[106,33,PZ2+2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
+grab([16,34,D-2.2],[56,34,D-2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
+grab([2.2,32,78],[2.2,60,78]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.z=Math.PI/2); }
+// grab bars on both faces of the knee wall
+grab([4,33,PZ1-2.2],[32,33,PZ1-2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
+grab([4,33,PZ2+2.2],[32,33,PZ2+2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
 
 
 // ---------- existing double vanity (kept) with new top, sinks, faucets, mirrors and lights ----------
@@ -241,7 +241,7 @@ grab([76,33,PZ2+2.2],[106,33,PZ2+2.2]); { const f=scene.children.slice(-2); f.fo
   const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=true; m.receiveShadow=true; styledGroup.add(m); return m;};
   add(new THREE.BoxGeometry(34,0.5,22),cloth2,75,0.25,34);   // bath mat in front of the vanity
     const bot=(x,h,c)=>{ add(new THREE.CylinderGeometry(1.3,1.3,h,20),mk(c,0.25),x,24+h/2,PZ2-2); add(new THREE.CylinderGeometry(0.5,0.5,1.4,12),mk('#2b2b2b',0.4),x,24+h+0.7,PZ2-2); };
-  bot(88,7.5,'#efece6'); bot(92,8.5,'#e8e3da'); bot(96,6,'#c9b79c');
+  bot(14,7.5,'#efece6'); bot(18,8.5,'#e8e3da'); bot(22,6,'#c9b79c');
   
   add(new THREE.CylinderGeometry(2.2,2.8,8,24),ceramic,104,34.5+4,8);
   for(let i=0;i<9;i++){ const a=i/9*Math.PI*2, tilt=0.18+rnd()*0.25, h=14+rnd()*8; add(new THREE.CylinderGeometry(0.12,0.12,h,6),sage,104+Math.cos(a)*tilt*h/2,34.5+8+h/2,8+Math.sin(a)*tilt*h/2,Math.sin(a)*tilt,0,-Math.cos(a)*tilt);
@@ -264,9 +264,9 @@ function fitFov(){ const asp=innerWidth/innerHeight; const h=THREE.MathUtils.deg
 fitFov();
 const EYE=62; let yaw=0,pitch=-0.1; const pos=new THREE.Vector3(); let target=null;
 const VIEWS={
-  entry:[[6,EYE,48],[80,32,96]],
-  shower:[[20,EYE,36],[80,38,92]],
-  inside:[[58,EYE,100],[92,32,66]],
+  entry:[[70,EYE,30],[24,32,100]],
+  shower:[[96,EYE,52],[8,40,90]],
+  inside:[[70,EYE,100],[10,34,72]],
   vanity:[[46,EYE,94],[72,50,0]],
   toilet:[[22,EYE,52],[17,28,-38]],
   wide:[[6,EYE+6,40],[80,34,80]],
