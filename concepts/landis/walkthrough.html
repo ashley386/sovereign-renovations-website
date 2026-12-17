@@ -206,21 +206,32 @@ grab([4,33,PZ2+2.2],[32,33,PZ2+2.2]); { const f=scene.children.slice(-2); f.forE
     const post=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.9,6,20),M.metal); post.position.set(sx,H+3,3); scene.add(post);
     const arc=new THREE.Mesh(new THREE.TorusGeometry(3,0.45,12,24,Math.PI),M.metal); arc.rotation.y=-Math.PI/2; arc.position.set(sx,H+6,6); scene.add(arc);
     for(const h of [-4,4]){ const lv=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,3,10),M.metal); lv.rotation.x=Math.PI/2; lv.position.set(sx+h,H+1.5,3.5); scene.add(lv); }
-    // mirror like the Willard model: tall, clipped corners, brushed nickel frame
-    { const mw=20, mh=32, c=4, yc=58;
-      const shp=(w,h,cc)=>{ const s=new THREE.Shape(); s.moveTo(-w/2+cc,-h/2); s.lineTo(w/2-cc,-h/2); s.lineTo(w/2,-h/2+cc); s.lineTo(w/2,h/2-cc); s.lineTo(w/2-cc,h/2); s.lineTo(-w/2+cc,h/2); s.lineTo(-w/2,h/2-cc); s.lineTo(-w/2,-h/2+cc); s.closePath(); return s; };
-      const outer=shp(mw,mh,c), inner=shp(mw-2.4,mh-2.4,c-0.5); outer.holes.push(inner);
-      const fr=new THREE.Mesh(new THREE.ExtrudeGeometry(outer,{depth:1,bevelEnabled:false}),M.metal); fr.position.set(sx,yc,0); fr.castShadow=true; scene.add(fr);
-      const g=new THREE.ShapeGeometry(shp(mw-2.4,mh-2.4,c-0.5));
+    // Willard "Decorative Vanity Mirror": tall rectangle with notched (concave) corners, about 20 x 32, brushed nickel frame
+    { const mw=20, mh=32, c=3, yc=58;
+      // outline offset inward by d: same notch centers (the outer corners), notch radius c+d, so the frame stays an even width
+      const shp=(d)=>{ const R=c+d, a=Math.asin(d/R), s=new THREE.Shape(), P=Math.PI, X=mw/2, Yh=mh/2;
+        const corners=[[X,-Yh,P-a,P/2+a],[X,Yh,-P/2-a,-P+a],[-X,Yh,-a,-P/2+a],[-X,-Yh,P/2-a,a]];
+        corners.forEach(([cx,cy,a0,a1],i)=>{ const x0=cx+R*Math.cos(a0), y0=cy+R*Math.sin(a0); if(i===0) s.moveTo(x0,y0); else s.lineTo(x0,y0); s.absarc(cx,cy,R,a0,a1,true); });
+        s.closePath(); return s; };
+      const outer=shp(0), inner=shp(1.2); outer.holes.push(inner);
+      const fr=new THREE.Mesh(new THREE.ExtrudeGeometry(outer,{depth:1,bevelEnabled:false,curveSegments:16}),M.metal); fr.position.set(sx,yc,0); fr.castShadow=true; scene.add(fr);
+      const g=new THREE.ShapeGeometry(shp(1.2),16);
       const r=STILL? new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#cfd6d8',metalness:0.6,roughness:0.15})) : new Reflector(g,{textureWidth:768,textureHeight:768,color:'#c8cccc'});
       r.position.set(sx,yc,0.6); scene.add(r); }
-    // 3-light vanity bar like the Willard model, brushed nickel, glass shades facing up
-    { const Y=80; box(sx-11,sx+11,Y-0.6,Y+0.6,0,2.6,M.metal,false); box(sx-2,sx+2,Y-2,Y+2,0,0.6,M.metal,false);
-      const glassM=new THREE.MeshPhysicalMaterial({color:'#f6f6f2',roughness:0.25,transparent:true,opacity:0.55,side:THREE.DoubleSide});
+    // Willard "light 3": 18" 3-light bar, round bar on a short arm from a rectangular backplate,
+    // clear cylinder glass shades hanging down from caps, stems with finials above the bar; brushed nickel here
+    { const Y=82, Z=4.2;
+      box(sx-5,sx+5,Y-2.25,Y+2.25,0,0.6,M.metal,false);            // backplate
+      cyl(0.45,Z-0.6,M.metal,[sx,Y,(Z+0.6)/2],'z');                // arm
+      cyl(0.38,18,M.metal,[sx,Y,Z],'x');                           // bar
+      const glassM=new THREE.MeshPhysicalMaterial({color:'#f6f6f2',roughness:0.15,transparent:true,opacity:0.45,side:THREE.DoubleSide});
       const bulb=new THREE.MeshStandardMaterial({color:'#fff6e0',emissive:'#ffdca8',emissiveIntensity:1.2});
-      for(const dx of [-8,0,8]){ const cup=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.2,16),M.metal); cup.position.set(sx+dx,Y+1.2,3.2); scene.add(cup);
-        const sh=new THREE.Mesh(new THREE.CylinderGeometry(2.2,1.6,5,24,1,true),glassM); sh.position.set(sx+dx,Y+4.3,3.2); scene.add(sh);
-        const b=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10),bulb); b.position.set(sx+dx,Y+3.6,3.2); scene.add(b); } }
+      for(const dx of [-6.5,0,6.5]){ const x=sx+dx;
+        cyl(0.3,3.6,M.metal,[x,Y+0.4,Z],'y');                                                   // stem through the bar
+        const fin=new THREE.Mesh(new THREE.SphereGeometry(0.45,12,10),M.metal); fin.position.set(x,Y+2.4,Z); scene.add(fin);
+        cyl(2.2,0.4,M.metal,[x,Y-1.6,Z],'y');                                                   // cap
+        const sh=new THREE.Mesh(new THREE.CylinderGeometry(2.15,2.15,6,28,1,true),glassM); sh.position.set(x,Y-4.8,Z); scene.add(sh);
+        const b=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10),bulb); b.position.set(x,Y-4,Z); scene.add(b); } }
   }
 }
 // countertop tower between the sinks (painted to match the vanity)
