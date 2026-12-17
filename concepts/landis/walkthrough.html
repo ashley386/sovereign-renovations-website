@@ -25,7 +25,7 @@ body.still #top,body.still #bar,body.still #walk{display:none}
 <div id="walk"><button id="fw" aria-label="Walk forward">&#8593;</button><button id="bk" aria-label="Walk back">&#8595;</button></div>
 <div id="bar">
 <button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Inside the shower</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
-<button id="seat" class="on" aria-pressed="true">Fold-down seat</button><button id="style" class="on" aria-pressed="true">Styling on</button>
+<button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -92,7 +92,7 @@ const M={
   trim:new THREE.MeshStandardMaterial({color:'#f6f5f1',roughness:0.6}),
   floor:new THREE.MeshStandardMaterial({map:floorTex,roughness:0.85}),
   shfloor:new THREE.MeshStandardMaterial({map:mosaicTex,roughness:0.85}),
-  cab:new THREE.MeshStandardMaterial({color:'#f1efea',roughness:0.5}),
+  cab:new THREE.MeshStandardMaterial({color:'#7f8f98',roughness:0.5}),
   counter:new THREE.MeshStandardMaterial({map:quartzTex,roughness:0.18}),
   sink:new THREE.MeshStandardMaterial({color:'#ffffff',roughness:0.2}),
   metal:new THREE.MeshStandardMaterial({color:'#b9b6b0',metalness:0.9,roughness:0.35}),
@@ -183,11 +183,9 @@ cyl(3.4,0.6,M.metal,[W-0.4,40,84],'x'); box(W-2.4,W-0.6,39.6,40.4,83,88,M.metal,
 function grab(a,b){ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length();
   const m=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,L,20),M.metal); m.position.copy(A).addScaledVector(d,0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); m.castShadow=true; scene.add(m);
   for(const P of [A,B]){ const f=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,2.4,20),M.metal); f.position.copy(P); scene.add(f); } }
-grab([74,34,D-2.2],[104,34,D-2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
+grab([60,34,D-2.2],[100,34,D-2.2]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.x=Math.PI/2); }
 grab([W-2.2,32,76],[W-2.2,60,76]); { const f=scene.children.slice(-2); f.forEach(o=>o.rotation.z=Math.PI/2); }
-// fold-down teak seat on the back wall (shown down)
-{ TARGET=seatGroup; const a=52, b=70; for(const x of [a+1,b-1]){ box(x-0.4,x+0.4,16.2,17.5,D-17,D-1,M.metal,false); const br=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,19,10),M.metal); br.position.set(x,10,D-8.5); br.rotation.x=-0.9; br.castShadow=true; seatGroup.add(br); }
-  for(let i=0;i<5;i++) box(a,b,17.5,18.6,D-17+i*3.3,D-17+i*3.3+2.8,M.teak); TARGET=scene; }
+
 
 // ---------- existing double vanity (kept) with new top, sinks, faucets, mirrors and lights ----------
 { const X1=38.5, X2=W, Dp=22, H=34.5;
@@ -200,13 +198,17 @@ grab([W-2.2,32,76],[W-2.2,60,76]); { const f=scene.children.slice(-2); f.forEach
     const arc=new THREE.Mesh(new THREE.TorusGeometry(3,0.45,12,24,Math.PI),M.metal); arc.rotation.y=-Math.PI/2; arc.position.set(sx,H+6,6); scene.add(arc);
     for(const h of [-4,4]){ const lv=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,3,10),M.metal); lv.rotation.x=Math.PI/2; lv.position.set(sx+h,H+1.5,3.5); scene.add(lv); }
     // framed mirror
-    box(sx-13,sx+13,42,74,0,1,M.frame); const r=STILL? new THREE.Mesh(new THREE.PlaneGeometry(24,30),new THREE.MeshStandardMaterial({color:'#cfd6d8',metalness:0.6,roughness:0.15})) : new Reflector(new THREE.PlaneGeometry(24,30),{textureWidth:768,textureHeight:768,color:'#c8cccc'});
+    box(sx-10.5,sx+10.5,42,74,0,1,M.frame); const r=STILL? new THREE.Mesh(new THREE.PlaneGeometry(19,30),new THREE.MeshStandardMaterial({color:'#cfd6d8',metalness:0.6,roughness:0.15})) : new Reflector(new THREE.PlaneGeometry(19,30),{textureWidth:768,textureHeight:768,color:'#c8cccc'});
     r.position.set(sx,58,1.1); scene.add(r);
     // 2-light vanity light
     box(sx-7,sx+7,78.5,81.5,0,0.7,M.metal,false); const bulb=new THREE.MeshStandardMaterial({color:'#fff6e0',emissive:'#ffdca8',emissiveIntensity:1.2});
     for(const dx of [-5,5]){ cyl(0.3,3,M.metal,[sx+dx,80,2],'z'); const sh=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.6,5.5,24,1,true),new THREE.MeshPhysicalMaterial({color:'#f4f2ec',roughness:0.5,transparent:true,opacity:0.85,side:THREE.DoubleSide}));
       sh.position.set(sx+dx,82,4); scene.add(sh); const b=new THREE.Mesh(new THREE.SphereGeometry(1.2,12,10),bulb); b.position.set(sx+dx,81,4); scene.add(b); } }
 }
+// countertop tower between the sinks (painted to match the vanity)
+{ const xc=(38.5+W)/2, tw=14, td=10, y0=38.5, y1=78; box(xc-tw/2,xc+tw/2,y0,y1,0.8,td,M.cab); box(xc-tw/2-0.5,xc+tw/2+0.5,y1,y1+1.2,0.8,td+0.5,M.cab);
+  box(xc-tw/2+0.6,xc-0.2,y0+0.8,y1-0.8,td,td+0.6,M.cab); box(xc+0.2,xc+tw/2-0.6,y0+0.8,y1-0.8,td,td+0.6,M.cab);
+  for(const dx of [-1.6,1.6]){ const k=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),M.metal); k.position.set(xc+dx,(y0+y1)/2,td+1.2); scene.add(k); } }
 // ---------- toilet room: existing toilet + grab bar ----------
 { const zc=WC.z1, xc=17.25; const add=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,M.china); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; scene.add(m);};
   box(xc-9.5,xc+9.5,16,30,zc,zc+7.5,M.china); box(xc-10,xc+10,30,31.2,zc,zc+8,M.china);
@@ -222,9 +224,9 @@ grab([W-2.2,32,76],[W-2.2,60,76]); { const f=scene.children.slice(-2); f.forEach
   add(new THREE.BoxGeometry(34,0.5,22),cloth2,75,0.25,34);   // bath mat in front of the vanity
     const bot=(z,h,c)=>{ add(new THREE.CylinderGeometry(1.3,1.3,h,20),mk(c,0.25),KX2-2,24+h/2,z); add(new THREE.CylinderGeometry(0.5,0.5,1.4,12),mk('#2b2b2b',0.4),KX2-2,24+h+0.7,z); };
   bot(89,7.5,'#efece6'); bot(93,8.5,'#e8e3da'); bot(97,6,'#c9b79c');
-  add(new THREE.CylinderGeometry(2.2,2.8,8,24),ceramic,60,34.5+4,8);
-  for(let i=0;i<9;i++){ const a=i/9*Math.PI*2, tilt=0.18+rnd()*0.25, h=14+rnd()*8; add(new THREE.CylinderGeometry(0.12,0.12,h,6),sage,60+Math.cos(a)*tilt*h/2,34.5+8+h/2,8+Math.sin(a)*tilt*h/2,Math.sin(a)*tilt,0,-Math.cos(a)*tilt);
-    for(let k=0;k<6;k++){ const t=0.3+k*0.12; add(new THREE.SphereGeometry(0.9,10,8).scale(1,0.15,1),sage,60+Math.cos(a)*tilt*h*t+(rnd()-0.5)*1.5,34.5+8+h*t,8+Math.sin(a)*tilt*h*t+(rnd()-0.5)*1.5,rnd(),rnd(),rnd()); } }
+  add(new THREE.CylinderGeometry(2.2,2.8,8,24),ceramic,104,34.5+4,8);
+  for(let i=0;i<9;i++){ const a=i/9*Math.PI*2, tilt=0.18+rnd()*0.25, h=14+rnd()*8; add(new THREE.CylinderGeometry(0.12,0.12,h,6),sage,104+Math.cos(a)*tilt*h/2,34.5+8+h/2,8+Math.sin(a)*tilt*h/2,Math.sin(a)*tilt,0,-Math.cos(a)*tilt);
+    for(let k=0;k<6;k++){ const t=0.3+k*0.12; add(new THREE.SphereGeometry(0.9,10,8).scale(1,0.15,1),sage,104+Math.cos(a)*tilt*h*t+(rnd()-0.5)*1.5,34.5+8+h*t,8+Math.sin(a)*tilt*h*t+(rnd()-0.5)*1.5,rnd(),rnd(),rnd()); } }
   // towel bar + towel on the far wall outside the shower
   cyl(0.4,22,M.metal,[W-2,48,50],'z'); add(new THREE.BoxGeometry(1.6,24,18),cloth2,W-2.4,37,50);
   TARGET=scene; }
@@ -245,7 +247,7 @@ const EYE=62; let yaw=0,pitch=-0.1; const pos=new THREE.Vector3(); let target=nu
 const VIEWS={
   entry:[[6,EYE,48],[90,34,100]],
   shower:[[24,EYE,40],[92,40,96]],
-  inside:[[98,EYE,66],[56,28,108]],
+  inside:[[96,EYE,66],[46,30,96]],
   vanity:[[70,EYE,92],[72,46,0]],
   toilet:[[22,EYE,52],[17,28,-38]],
   wide:[[6,EYE+6,40],[80,34,80]],
@@ -255,7 +257,6 @@ function clampPos(p){ p.x=Math.max(5,Math.min(W-6,p.x)); const zmin = p.x<WC.x2-
 function go(name){ const [p,l]=VIEWS[name]; target={pos:new THREE.Vector3(...p),view:l}; }
 const start=VIEWS[STILL]||VIEWS.entry; pos.set(...start[0]); lookAt(start[0],start[1]);
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
-const seatBtn=document.getElementById('seat'); seatBtn.addEventListener('click',()=>{ const o=!seatGroup.visible; seatGroup.visible=o; seatBtn.classList.toggle('on',o); seatBtn.setAttribute('aria-pressed',o); });
 const styleBtn=document.getElementById('style'); styleBtn.addEventListener('click',()=>{ const o=!styledGroup.visible; styledGroup.visible=o; styleBtn.textContent=o?'Styling on':'Styling off'; styleBtn.classList.toggle('on',o); styleBtn.setAttribute('aria-pressed',o); });
 let drag=null; const el=renderer.domElement; const ray=new THREE.Raycaster();
 el.addEventListener('pointerdown',e=>{ drag={x:e.clientX,y:e.clientY,moved:0}; el.setPointerCapture(e.pointerId); });
