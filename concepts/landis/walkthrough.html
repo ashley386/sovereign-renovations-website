@@ -16,15 +16,17 @@ button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #C9A96
 button.on{background:#C9A961;color:#141413}
 #walk{position:fixed;right:14px;bottom:120px;display:flex;flex-direction:column;gap:8px}
 #walk button{width:52px;padding:0;font-size:20px}
-body.still #top,body.still #bar,body.still #walk{display:none}
+#cap{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;max-width:min(560px,86vw);background:rgba(20,20,19,.82);color:#f5f3ee;border-left:3px solid #C9A961;padding:10px 14px;border-radius:8px;font-size:15px;line-height:1.4;display:none}
+body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
 <div id="top"><img src="logo.png" alt="Sovereign Renovations" class="logo"><div><div class="k">SOVEREIGN RENOVATIONS · CONCEPT</div><div class="t">Landis Primary Bath — 3D walkthrough</div>
 <div class="h">Drag to look around · tap the floor to walk there · or use the arrows</div></div></div>
 <div id="walk"><button id="fw" aria-label="Walk forward">&#8593;</button><button id="bk" aria-label="Walk back">&#8595;</button></div>
+<div id="cap" aria-live="polite"></div>
 <div id="bar">
-<button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Knee wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
+<button id="tour">&#9654; Guided tour</button><button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Knee wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
 <script type="module">
@@ -309,17 +311,31 @@ const VIEWS={
 function lookAt(p,l){ const d=new THREE.Vector3(...l).sub(new THREE.Vector3(...p)); yaw=Math.atan2(-d.x,-d.z); pitch=Math.atan2(d.y,Math.hypot(d.x,d.z)); }
 function clampPos(p){ p.x=Math.max(5,Math.min(W-6,p.x)); const zmin = p.x<WC.x2-3 ? WC.z1+30 : 28; p.z=Math.max(zmin,Math.min(D-6,p.z)); return p; }
 function go(name){ const [p,l]=VIEWS[name]; target={pos:new THREE.Vector3(...p),view:l}; }
+// guided tour: walks the room on its own, with a short caption at each stop; any drag, tap, key or button stops it
+const TOUR=[
+  ['entry','Welcome in. The old tub and shower stall become one zero-entry walk-in shower along the back wall.'],
+  ['shower','No curb to step over: the tile floor runs straight in, with a linear drain along the back wall.'],
+  ['inside','The knee wall sits beside the shower head, with glass only on top, and a grab bar on each side.'],
+  ['vanity','Your vanity stays, with new Bowen doors painted Snowbound, a Charisma quartz top and a storage tower.'],
+  ['toilet','The toilet room keeps its spot, with a grab bar beside the toilet.'],
+  ['front','Craft Cotton tile on the floor, large-format tile in the shower, walls in Sea Salt.'] ];
+const tourBtn=document.getElementById('tour'), cap=document.getElementById('cap'); let tour=null;
+function tourStep(){ if(!tour) return; if(tour.i>=TOUR.length){ stopTour(); return; }
+  const [v,txt]=TOUR[tour.i++]; go(v); target.slow=true; cap.textContent=txt; cap.style.display='block'; tour.t=setTimeout(tourStep,6500); }
+function startTour(){ stopTour(); tour={i:0}; tourBtn.innerHTML='&#9632; Stop tour'; tourBtn.classList.add('on'); tourStep(); }
+function stopTour(){ if(tour){ clearTimeout(tour.t); tour=null; } cap.style.display='none'; tourBtn.innerHTML='&#9654; Guided tour'; tourBtn.classList.remove('on'); }
+tourBtn.addEventListener('click',()=>{ tour?stopTour():startTour(); });
 const start=VIEWS[STILL]||VIEWS.entry; pos.set(...start[0]); lookAt(start[0],start[1]);
-document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{ stopTour(); go(b.dataset.v); }));
 const styleBtn=document.getElementById('style'); styleBtn.addEventListener('click',()=>{ const o=!styledGroup.visible; styledGroup.visible=o; styleBtn.textContent=o?'Styling on':'Styling off'; styleBtn.classList.toggle('on',o); styleBtn.setAttribute('aria-pressed',o); });
 let drag=null; const el=renderer.domElement; const ray=new THREE.Raycaster();
-el.addEventListener('pointerdown',e=>{ drag={x:e.clientX,y:e.clientY,moved:0}; el.setPointerCapture(e.pointerId); });
+el.addEventListener('pointerdown',e=>{ stopTour(); drag={x:e.clientX,y:e.clientY,moved:0}; el.setPointerCapture(e.pointerId); });
 el.addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.moved+=Math.abs(dx)+Math.abs(dy);
   yaw+=dx*0.005; pitch=Math.max(-1.2,Math.min(1.2,pitch+dy*0.005)); drag.x=e.clientX; drag.y=e.clientY; });
 el.addEventListener('pointerup',e=>{ if(drag && drag.moved<6){ const r=el.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);
     const hit=ray.intersectObjects([floor,sf])[0]; if(hit){ target={pos:clampPos(new THREE.Vector3(hit.point.x,EYE,hit.point.z))}; } } drag=null; });
-const keys={}; addEventListener('keydown',e=>{keys[e.key]=true;}); addEventListener('keyup',e=>{keys[e.key]=false;});
-let hold=0; const hb=(id,v)=>{ const b=document.getElementById(id); b.addEventListener('pointerdown',()=>hold=v); ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>hold=0)); };
+const keys={}; addEventListener('keydown',e=>{keys[e.key]=true; stopTour();}); addEventListener('keyup',e=>{keys[e.key]=false;});
+let hold=0; const hb=(id,v)=>{ const b=document.getElementById(id); b.addEventListener('pointerdown',()=>{ stopTour(); hold=v; }); ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>hold=0)); };
 hb('fw',1); hb('bk',-1);
 addEventListener('resize',()=>{ renderer.setSize(innerWidth,innerHeight); fitFov(); });
 let last=performance.now();
@@ -327,10 +343,11 @@ function frame(t){ const dt=Math.min(0.05,(t-last)/1000); last=t;
   let mv=hold; if(keys['ArrowUp']||keys['w']) mv=1; if(keys['ArrowDown']||keys['s']) mv=-1;
   if(keys['ArrowLeft']||keys['a']) yaw+=1.6*dt; if(keys['ArrowRight']||keys['d']) yaw-=1.6*dt;
   if(mv){ target=null; pos.x-=Math.sin(yaw)*mv*40*dt; pos.z-=Math.cos(yaw)*mv*40*dt; clampPos(pos); }
-  if(target){ pos.lerp(target.pos,Math.min(1,dt*4)); if(target.view){ const d=new THREE.Vector3(...target.view).sub(pos); const ty=Math.atan2(-d.x,-d.z), tp=Math.atan2(d.y,Math.hypot(d.x,d.z));
-      let dy=((ty-yaw+Math.PI*3)%(Math.PI*2))-Math.PI; yaw+=dy*Math.min(1,dt*4); pitch+=(tp-pitch)*Math.min(1,dt*4); }
+  if(target){ const k=target.slow?1.1:4; pos.lerp(target.pos,Math.min(1,dt*k)); if(target.view){ const d=new THREE.Vector3(...target.view).sub(pos); const ty=Math.atan2(-d.x,-d.z), tp=Math.atan2(d.y,Math.hypot(d.x,d.z));
+      let dy=((ty-yaw+Math.PI*3)%(Math.PI*2))-Math.PI; yaw+=dy*Math.min(1,dt*k); pitch+=(tp-pitch)*Math.min(1,dt*k); }
     if(pos.distanceTo(target.pos)<0.3) target=null; }
   cam.position.copy(pos); cam.rotation.set(pitch,yaw,0,'YXZ'); renderer.render(scene,cam); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
+if(!STILL && new URLSearchParams(location.search).has('tour')) setTimeout(startTour,800);
 window.__ready=true;
 </script></body></html>
