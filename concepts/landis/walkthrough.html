@@ -116,6 +116,23 @@ const CEIL=96, T=4;
 let TARGET=scene; const styledGroup=new THREE.Group(), seatGroup=new THREE.Group(); scene.add(styledGroup,seatGroup);
 function box(x1,x2,y1,y2,z1,z2,mat,shadow=true){ const m=new THREE.Mesh(new THREE.BoxGeometry(x2-x1,y2-y1,z2-z1),mat);
   m.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2); m.castShadow=shadow; m.receiveShadow=true; TARGET.add(m); return m; }
+// KraftMaid Bowen door (full overlay): mitered 3" stiles and rails, square raised center panel; five-piece drawer fronts.
+// a..b, y0..y1 = door face; z = back of the door; fw = frame width; raised = raised (true) or flat recessed (false) panel
+function bowen(a,b,y0,y1,z,fw,raised=true){
+  const T=0.75, w=b-a, h=y1-y0, g=0.05, mat=M.cab;
+  const piece=(pts)=>{ const s=new THREE.Shape(); s.moveTo(pts[0][0],pts[0][1]); for(const p of pts.slice(1)) s.lineTo(p[0],p[1]); s.closePath();
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:T-0.12,bevelEnabled:true,bevelThickness:0.12,bevelSize:0.12,bevelSegments:1}),mat);
+    m.position.set(a,y0,z); m.castShadow=true; m.receiveShadow=true; TARGET.add(m); };
+  piece([[g,0],[w-g,0],[w-fw,fw-g],[fw,fw-g]]);                 // bottom rail
+  piece([[fw,h-fw+g],[w-fw,h-fw+g],[w-g,h],[g,h]]);             // top rail
+  piece([[0,g],[fw-g,fw],[fw-g,h-fw],[0,h-g]]);                 // left stile
+  piece([[w,g],[w,h-g],[w-fw+g,h-fw],[w-fw+g,fw]]);             // right stile
+  box(a+fw-0.2,b-fw+0.2,y0+fw-0.2,y1-fw+0.2,z,z+0.3,mat);       // recessed panel field
+  if(raised){ const iw=w-2*fw, ih=h-2*fw, bv=Math.min(1.1,iw*0.2,ih*0.2);
+    const s=new THREE.Shape(); s.moveTo(bv,bv); s.lineTo(iw-bv,bv); s.lineTo(iw-bv,ih-bv); s.lineTo(bv,ih-bv); s.closePath();
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:0.15,bevelEnabled:true,bevelThickness:0.3,bevelSize:bv,bevelSegments:1}),mat);
+    m.position.set(a+fw,y0+fw,z+0.3); m.castShadow=true; m.receiveShadow=true; TARGET.add(m); }
+}
 function plane(w,h,mat,pos,rotY=0,rotX=0){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat); m.position.set(...pos); m.rotation.set(rotX,rotY,0); m.receiveShadow=true; scene.add(m); return m; }
 function cyl(r,len,mat,pos,axis='y'){ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,16),mat); if(axis==='x') m.rotation.z=Math.PI/2; if(axis==='z') m.rotation.x=Math.PI/2;
   m.position.set(...pos); m.castShadow=true; TARGET.add(m); return m; }
@@ -201,12 +218,12 @@ grab([4,33,PZ2+2.2],[32,33,PZ2+2.2]); { const f=scene.children.slice(-2); f.forE
 // a 24" two-door sink base each side with a false drawer front on top, and a 12.5" three-drawer stack in the middle
 { const X1=45.5, X2=106.5, Dp=22, H=34.5, CL=69.5, CR=82;
   box(X1,X2,0,4,0,Dp-3,M.trim,false); box(X1,X2,4,H-1.5,0,Dp-0.5,M.cab);
-  const panel=(a,b,y0,y1)=>{ box(a,b,y0,y1,Dp-0.5,Dp,M.cab); box(a+1.8,b-1.8,y0+1.8,y1-1.8,Dp,Dp+0.35,M.cab); };
+  const panel=(a,b,y0,y1)=>bowen(a,b,y0,y1,Dp-0.6,3,true);      // Bowen door: 3" mitered frame, square raised panel
   for(const [a,b] of [[X1,CL],[CR,X2]]){ const m=(a+b)/2;
-    box(a+0.4,b-0.4,H-8.5,H-2,Dp-0.5,Dp,M.cab); cyl(0.25,4,M.metal,[m,H-5.2,Dp+0.9],'x');            // false drawer front
+    bowen(a+0.4,b-0.4,H-8.5,H-2,Dp-0.6,1.75,false); cyl(0.25,4,M.metal,[m,H-5.2,Dp+0.9],'x');   // five-piece false drawer front
     panel(a+0.4,m-0.2,5,H-9); panel(m+0.2,b-0.4,5,H-9);                                              // two doors
     cyl(0.25,4,M.metal,[m-1.6,H-14,Dp+0.9]); cyl(0.25,4,M.metal,[m+1.6,H-14,Dp+0.9]); }
-  { const dh=(H-2-5)/3; for(let k=0;k<3;k++){ const y0=5+k*dh; box(CL+0.4,CR-0.4,y0+0.3,y0+dh-0.3,Dp-0.5,Dp,M.cab); cyl(0.25,4,M.metal,[(CL+CR)/2,y0+dh/2,Dp+0.9],'x'); } }
+  { const dh=(H-2-5)/3; for(let k=0;k<3;k++){ const y0=5+k*dh; bowen(CL+0.4,CR-0.4,y0+0.3,y0+dh-0.3,Dp-0.6,1.75,false); cyl(0.25,4,M.metal,[(CL+CR)/2,y0+dh/2,Dp+0.9],'x'); } }
   box(X1-0.5,X2,H-1.5,H,0,Dp+1,M.counter); box(X1-0.5,X2,H,H+4,0,0.75,M.counter);
   for(const sx of [(X1+CL)/2,(CR+X2)/2]){ box(sx-8,sx+8,H-0.05,H+0.02,6,16,new THREE.MeshStandardMaterial({color:'#e9e8e4',roughness:0.25}),false);
     const post=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.9,6,20),M.metal); post.position.set(sx,H+3,3); scene.add(post);
@@ -242,7 +259,7 @@ grab([4,33,PZ2+2.2],[32,33,PZ2+2.2]); { const f=scene.children.slice(-2); f.forE
 }
 // countertop tower between the sinks (painted to match the vanity)
 { const xc=(69.5+82)/2, tw=12.5, td=10, y0=38.5, y1=73; box(xc-tw/2,xc+tw/2,y0,y1,0.8,td,M.cab); box(xc-tw/2-0.5,xc+tw/2+0.5,y1,y1+1.2,0.8,td+0.5,M.cab);
-  box(xc-tw/2+0.6,xc-0.2,y0+0.8,y1-0.8,td,td+0.6,M.cab); box(xc+0.2,xc+tw/2-0.6,y0+0.8,y1-0.8,td,td+0.6,M.cab);
+  bowen(xc-tw/2+0.3,xc-0.15,y0+0.5,y1-0.5,td,1.6,true); bowen(xc+0.15,xc+tw/2-0.3,y0+0.5,y1-0.5,td,1.6,true);   // Bowen tower doors
   for(const dx of [-1.6,1.6]){ const k=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),M.metal); k.position.set(xc+dx,(y0+y1)/2,td+1.2); scene.add(k); } }
 // ---------- toilet room: existing toilet + grab bar ----------
 { const zc=WC.z1, xc=17.25; const add=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,M.china); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; scene.add(m);};
