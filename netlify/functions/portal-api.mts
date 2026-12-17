@@ -20,6 +20,11 @@ const CLAUDE_IMPORT_SHA256 = "25906db6abbe84a9b2fa1a8a35b7d16e2e822fd34f221ccf1f
 // Fingerprint of the private key Claude's hourly consult-notes check uses (reads consult recordings, adds summarized notes). Same rules as above.
 const CONSULT_NOTES_SHA256 = "7e34b932ea9c04cc2499fd8dec5b38bf17716c5862aee44103475e51c9ee4c28"
 const MAX_FILE = 5_500_000
+// Reusable QuickBooks link for the standard $1,500 design deposit (bank transfer only). A lead page uses it when
+// its deposit is $1,500 and no pay link was pasted for that lead.
+const DEPOSIT_PAY_URL_1500 = "https://connect.intuit.com/portal/app/CommerceNetwork/view/scs-v1-e71d2ea2adc74a40ad1994cb96d7a62069ec6f8eb3444e1c8652912d35144ee92c27d43820e7436cbe7ddd5bacb465b0-1?locale=EN_US"
+const depositOf = (page: any) => page.deposit === undefined || page.deposit === "" ? 1500 : Number(page.deposit) || 0
+const payUrlOf = (page: any) => page.payUrl || (depositOf(page) === 1500 ? DEPOSIT_PAY_URL_1500 : "")
 
 const store = () => getStore({ name: "portal", consistency: "strong" })
 const files = () => getStore({ name: "portal-files", consistency: "strong" })
@@ -547,7 +552,7 @@ export default async (req: Request, context: Context) => {
       return json({ first, type: page.type || "Kitchen", spaces: page.spaces || "", stage: page.stage === "ballpark" ? "ballpark" : "consult", consult: page.consult || l.consult || "", length: page.length || "about an hour",
         address: page.address || l.address || "", who: page.who || "Ashley & Greg", concept: page.concept ? `/api/portal/lead-page/${key}/img/${page.concept}` : "", walk: page.walk || "",
         scope: Array.isArray(page.scope) ? page.scope : [], factors: Array.isArray(page.factors) ? page.factors : [], low: Number(page.low) || 0, high: Number(page.high) || 0,
-        deposit: page.deposit === undefined || page.deposit === "" ? 1500 : Number(page.deposit) || 0, payUrl: page.payUrl || "", note: page.note || "",
+        deposit: depositOf(page), payUrl: payUrlOf(page), note: page.note || "",
         agreement: l.agreement ? { name: l.agreement.name, at: l.agreement.at } : null, paid: l.status === "paid" || l.status === "project", declined: !!l.declinedAt })
     }
     if (req.method === "POST" && parts[2] === "act") {
@@ -566,7 +571,7 @@ export default async (req: Request, context: Context) => {
         l.agreement = { name, at, stamp: easternStamp(), ip: req.headers.get("x-nf-client-connection-ip") || "", agent: (req.headers.get("user-agent") || "").slice(0, 200), deposit, terms, hash: await fingerprint(terms) }
         setStatus(l, "signed"); say(`Signed the design agreement as "${name}" (deposit $${deposit.toLocaleString("en-US")}).`)
         await store().setJSON("leads", leads)
-        await noticeToOwner(context, `${who} signed the design agreement`, `${who} signed the design agreement on their lead page as "${name}" (${easternStamp()}).\n\nDesign deposit: $${deposit.toLocaleString("en-US")}. ${page.payUrl ? "They were sent to your QuickBooks pay link next." : "There's no QuickBooks pay link on their page yet, so send them the invoice."}\n\nWhen the deposit comes in, mark it paid on the lead and turn it into a project to send their portal invite.`, l.email || owner())
+        await noticeToOwner(context, `${who} signed the design agreement`, `${who} signed the design agreement on their lead page as "${name}" (${easternStamp()}).\n\nDesign deposit: $${deposit.toLocaleString("en-US")}. ${payUrlOf(page) ? "They were sent to your QuickBooks pay link next." : "There's no QuickBooks pay link on their page yet, so send them the invoice."}\n\nWhen the deposit comes in, mark it paid on the lead and turn it into a project to send their portal invite.`, l.email || owner())
         return json({ ok: true, agreement: { name, at } })
       }
       if (kind === "no") { l.declinedAt = at; say(`Said "not right now"${why ? ` (${why})` : ""}${text ? `: "${text}"` : ""}`) }
