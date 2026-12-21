@@ -27,6 +27,7 @@ body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
 <div id="cap" aria-live="polite"></div>
 <div id="bar">
 <button id="tour">&#9654; Guided tour</button><button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Knee wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
+<button id="tile">Wall tile: brick</button>
 <button id="lay" aria-pressed="false">Shower: walk-in</button>
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
@@ -71,6 +72,9 @@ function marbleTile(g,w,h){
 }
 // glossy 2.5x8 warm white brick-pattern wall tile (texture covers 40 x 40 in)
 const marbleTexWall=fileTex('tex-wall.jpg');
+// option: 24x48 warm cream large-format wall tile (texture covers 48 x 48 in)
+const largeTexWall=fileTex('tex-wall-large.jpg');
+const wallTileMats=[]; let WALL_TILE=new URLSearchParams(location.search).get('tile')==='large'?'large':'brick';
 // floor: matte warm greige porcelain, 12x24, 1/3 offset. Canvas = 48" x 48"
 function floorTile(g,w,h){
   const tw=w/2, th=h/4;
@@ -113,7 +117,8 @@ const M={
   cap:new THREE.MeshStandardMaterial({color:'#e9dfc8',roughness:0.3}),   // knee wall cap and niche sill
   china:new THREE.MeshStandardMaterial({color:'#fbfbf9',roughness:0.12}),
 };
-function marbleMat(uw,uh){ const t=marbleTexWall.clone(); t.needsUpdate=true; t.repeat.set(uw/40,uh/40); return new THREE.MeshStandardMaterial({map:t,roughness:0.22}); }
+function wallTileMap(m){ const L=WALL_TILE==='large', t=(L?largeTexWall:marbleTexWall).clone(); t.needsUpdate=true; t.repeat.set(m.userData.uw/(L?48:40),m.userData.uh/(L?48:40)); m.map=t; m.roughness=L?0.4:0.22; m.needsUpdate=true; }
+function marbleMat(uw,uh){ const m=new THREE.MeshStandardMaterial(); m.userData={uw,uh}; wallTileMap(m); wallTileMats.push(m); return m; }
 
 // ---------- helpers ----------
 const CEIL=96, T=4;
@@ -288,9 +293,10 @@ setLayout(LAYOUT);
   }
 }
 // countertop tower between the sinks (painted to match the vanity)
-{ const xc=(69.5+82)/2, tw=12.5, td=10, y0=34.5, y1=73;   /* sits right on the countertop */ box(xc-tw/2,xc+tw/2,y0,y1,0.8,td,M.cab); box(xc-tw/2-0.5,xc+tw/2+0.5,y1,y1+1.2,0.8,td+0.5,M.cab);
-  bowen(xc-tw/2+0.3,xc-0.15,y0+0.5,y1-0.5,td,1.6,true); bowen(xc+0.15,xc+tw/2-0.3,y0+0.5,y1-0.5,td,1.6,true);   // Bowen tower doors
-  for(const dx of [-1.6,1.6]){ const k=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),M.metal); k.position.set(xc+dx,(y0+y1)/2,td+1.2); scene.add(k); } }
+{ const xc=(69.5+82)/2, tw=12.5, td=10, y0=34.5, y1=86;   /* sits right on the countertop, about 51" tall */ box(xc-tw/2,xc+tw/2,y0,y1,0.8,td,M.cab); box(xc-tw/2-0.5,xc+tw/2+0.5,y1,y1+1.2,0.8,td+0.5,M.cab);
+  const dh=(y1-y0-1.5)/2;   // two equal stacked Bowen doors, each the full width of the tower
+  for(let k=0;k<2;k++){ const a=y0+0.5+k*(dh+0.5); bowen(xc-tw/2+0.3,xc+tw/2-0.3,a,a+dh,td,2,true);
+    const kn=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),M.metal); kn.position.set(xc+tw/2-2.2,k?a+3:a+dh-3,td+1.2); scene.add(kn); } }
 // ---------- toilet room: existing toilet + grab bar ----------
 { const zc=WC.z1, xc=17.25; const add=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,M.china); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; scene.add(m);};
   box(xc-9.5,xc+9.5,16,30,zc,zc+7.5,M.china); box(xc-10,xc+10,30,31.2,zc,zc+8,M.china);
@@ -354,6 +360,9 @@ function tourStep(){ if(!tour) return; if(tour.i>=TOUR.length){ stopTour(); retu
 function startTour(){ stopTour(); tour={i:0}; tourBtn.innerHTML='&#9632; Stop tour'; tourBtn.classList.add('on'); tourStep(); }
 function stopTour(){ if(tour){ clearTimeout(tour.t); tour=null; } cap.style.display='none'; tourBtn.innerHTML='&#9654; Guided tour'; tourBtn.classList.remove('on'); }
 tourBtn.addEventListener('click',()=>{ tour?stopTour():startTour(); });
+const tileBtn=document.getElementById('tile');
+function syncTile(){ tileBtn.textContent=WALL_TILE==='large'?'Wall tile: large':'Wall tile: brick'; tileBtn.classList.toggle('on',WALL_TILE==='large'); }
+tileBtn.addEventListener('click',()=>{ WALL_TILE=WALL_TILE==='large'?'brick':'large'; wallTileMats.forEach(wallTileMap); syncTile(); }); syncTile();
 const layBtn=document.getElementById('lay');
 function syncLay(){ const b=LAYOUT==='B'; layBtn.textContent=b?'Shower: walk-through':'Shower: walk-in'; layBtn.classList.toggle('on',b); layBtn.setAttribute('aria-pressed',String(b)); }
 layBtn.addEventListener('click',()=>{ setLayout(LAYOUT==='A'?'B':'A'); syncLay(); }); syncLay();
