@@ -156,8 +156,8 @@ function wallZ(x,z1,z2,side,openings=[]){ const xx=side>0?[x-T,x]:[x,x+T]; let c
 
 // ---------- shell (inches, from the Polycam scan) ----------
 // Main room: x 0..112 (left wall .. far wall), z 0..113 (vanity wall .. old tub wall), measured from the Polycam mesh.
-// Doors (Houzz Pro plan + scan, Dec 21): 32" door in the left wall (x=0) at z 28..60, swinging into the bathroom, hinged at the toilet-room end;
-// and a 30" doorway in the far wall (x=112) at z 32..62 (door swings out), light switch beside it.
+// Doors (Houzz Pro plan + scan, Dec 21): closet door in the left wall (x=0) at z 28..60, swinging into the bathroom, hinged at the toilet-room end;
+// bedroom door in the far wall (x=112) at z 32..62 (swings out into the bedroom), light switch beside it.
 // Toilet room in the corner: x 0..34.5, z -43..23, door on its z=23 side.
 const W=112, D=113, WC={x2:34.5, z1:-43, z2:23};
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+8,D+WC.z1*-1+8),M.floor); floor.rotation.x=-Math.PI/2; floor.position.set(W/2,0,(D+WC.z1)/2); floor.receiveShadow=true;
@@ -177,8 +177,9 @@ box(0,0.8,0,80,26.5,28,M.trim,false); box(0,0.8,0,80,60,62.5,M.trim,false); box(
 { const g=new THREE.Group(); const sl=new THREE.Mesh(new THREE.BoxGeometry(31.5,79.5,1.4),M.door); sl.position.set(15.75,39.75,0.7); sl.castShadow=true; g.add(sl);
   for(const [y0,y1] of [[8,36],[42,74]]) for(const xc of [8.5,23]){ const pn=new THREE.Mesh(new THREE.BoxGeometry(11,y1-y0,0.5),M.door); pn.position.set(xc,(y0+y1)/2,1.5); g.add(pn); }
   const kn=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); kn.position.set(29,36,2.6); g.add(kn);
-  g.position.set(0.3,0.25,28.3); g.rotation.y=-0.15; scene.add(g); }   // left door, open into the room against the toilet-room side
-{ const bed=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); bed.rotation.x=-Math.PI/2; bed.position.set(-T-20,0.02,44); scene.add(bed); } box(-T-41,-T-40,0,CEIL,24,64,new THREE.MeshStandardMaterial({color:'#e6dfd2',roughness:0.9}),false);   // floor beyond the left door
+  g.position.set(0.3,0.25,28.3); g.rotation.y=-0.15; scene.add(g); }   // closet door, open into the bathroom against the toilet-room side
+{ const cl=new THREE.MeshStandardMaterial({color:'#e6dfd2',roughness:0.9}); const cf=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#b5a68c',roughness:0.95})); cf.rotation.x=-Math.PI/2; cf.position.set(-T-20,0.02,44); scene.add(cf);
+  box(-T-41,-T-40,0,CEIL,24,64,cl,false); box(-T-26,-T-14,66,67.5,24,64,M.trim,false); const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,40,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); rod.rotation.x=Math.PI/2; rod.position.set(-T-20,64,44); scene.add(rod); }   // closet beyond the left door: shelf and rod   // floor beyond the left door
 { const hall=new THREE.Mesh(new THREE.PlaneGeometry(40,34),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); hall.rotation.x=-Math.PI/2; hall.position.set(W+T+20,0.02,47); scene.add(hall); }   // floor beyond the doorway
 box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(1,35,80,83.5,WC.z2+3.5,WC.z2+4.3,M.trim,false);
 // window: daylight glass, sash, casing
