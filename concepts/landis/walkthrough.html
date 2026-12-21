@@ -229,7 +229,7 @@ scene.add(sf);
 { const dm=new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35}), dk=new THREE.MeshStandardMaterial({color:'#3a3936',roughness:0.6});
   const r=new THREE.Mesh(new THREE.CylinderGeometry(2.25,2.25,0.12,40),dm); r.position.set(24,0.1,85); scene.add(r);
   for(let i=-3;i<=3;i++){ const L=2*Math.sqrt(Math.max(0,1.9*1.9-(i*0.55)**2)); if(L<0.3) continue; const sl=new THREE.Mesh(new THREE.BoxGeometry(L,0.05,0.22),dk); sl.position.set(24,0.165,85+i*0.55); scene.add(sl); } }
-// knee wall at the shower-head end: 6" thick, 42" tall, x 0..48 (walk-in) or 30..64 (walk-through), with a niche on the shower side
+// knee wall at the shower-head end: 6" thick, 42" tall, x 0..54 (walk-in) or 30..64 (walk-through), with a niche on the shower side
 const KH=42, PZ1=SZ, PZ2=SZ+6;
 // two shower layouts, toggled in the walkthrough: A = walk-in (head on the left wall, knee wall beside it),
 // B = walk-through (knee wall centered on the front with an opening at each end, head on the back wall)
@@ -268,14 +268,14 @@ function grab(a,b,n){ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),
     for(const off of [1.4,2.0]){ add(new THREE.TorusGeometry(0.66,0.11,8,24),P.clone().addScaledVector(u,s*off),u).rotateX(Math.PI/2); } } }
 const seg=(a,b,rA,rB)=>{ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length();
   const m=new THREE.Mesh(new THREE.CylinderGeometry(rB,rA,L,24),M.metal); m.position.copy(A).addScaledVector(d,0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); m.castShadow=true; TARGET.add(m); };
-// ---- layout A: walk-in. Head on the left wall, knee wall x 0..48 beside it (lengthened Dec 17), glass only on top, open toward the far wall
+// ---- layout A: walk-in. Head on the left wall, knee wall x 0..54 beside it (48 on Dec 17, stretched to 54 Dec 21 for splash), glass only on top, open toward the far wall
 TARGET=layoutA;
-kneeWall(0,48); glassX((PZ1+PZ2)/2,0.5,48,KH+1.2,78);
+kneeWall(0,54); glassX((PZ1+PZ2)/2,0.5,54,KH+1.2,78);
 cyl(3.4,0.6,M.metal,[0.4,40,82],'x'); box(0.6,2.4,39.6,40.4,77,82,M.metal,false);   // valve
 seg([0,78,90],[0.5,78,90],1.4,1.4); seg([0.5,78,90],[6,76.4,90],0.42,0.42); seg([5.8,76.5,90],[7.6,74.6,90],0.8,2.1);   // head
 seg([1.6,36,99],[1.6,72,99],0.45,0.45); box(0,1.6,35,37,98,100,M.metal,false); box(0,1.6,71,73,98,100,M.metal,false); seg([2.6,58,99],[5,64,99],0.9,1.5);   // slide bar + handheld
 grab([16,34,D-2.2],[56,34,D-2.2],[0,0,-1]); grab([2.2,32,78],[2.2,60,78],[1,0,0]);
-grab([6,33,PZ1-2.2],[42,33,PZ1-2.2],[0,0,-1]); grab([6,33,PZ2+2.2],[42,33,PZ2+2.2],[0,0,1]);   // both faces of the knee wall
+grab([9,33,PZ1-2.2],[45,33,PZ1-2.2],[0,0,-1]); grab([9,33,PZ2+2.2],[45,33,PZ2+2.2],[0,0,1]);   // both faces of the knee wall
 // ---- layout B: walk-through. Knee wall x 30..64 centered on the front with glass on top, a 30" opening at the left end
 // and a 48" opening at the right end; valve and head on the back wall at x 46 (left of the window), handheld beside it
 TARGET=layoutB;
