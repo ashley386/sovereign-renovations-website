@@ -234,8 +234,10 @@ function kneeWall(x1,x2){   // tiled on the shower side, top and end; painted on
   const nm=new THREE.MeshStandardMaterial({color:'#d8ccb6',roughness:0.4}), m=(x1+x2)/2; box(m-8,m+8,15,27,PZ2-4,PZ2+0.05,nm,false); box(m-8,m+8,14.5,15,PZ2-4,PZ2+0.1,M.cap,false); }   // niche sits under the grab bar
 // tile to 84" inside the shower
 const TH=84;
-plane(W-SX,TH,marbleMat(W-SX,TH),[(SX+W)/2,TH/2,D-0.05],Math.PI);    // back wall (window wall)
-plane(D-65.5,TH,marbleMat(D-65.5,TH),[W-0.05,TH/2,(65.5+D)/2],-Math.PI/2); // far wall (tile starts past the entrance casing)
+const TS=54;   // window wall and bedroom-side wall: tile stops under the window sill (Ashley, Dec 21)
+plane(W-SX,TS,marbleMat(W-SX,TS),[(SX+W)/2,TS/2,D-0.05],Math.PI);    // back wall (window wall), up to the sill
+plane(D-65.5,TS,marbleMat(D-65.5,TS),[W-0.05,TS/2,(65.5+D)/2],-Math.PI/2); // far wall (bedroom side), same height, starts past the door casing
+box(SX+0.5,W,TS,TS+0.6,D-0.6,D,M.cap,false); box(W-0.6,W,TS,TS+0.6,65.5,D,M.cap,false);   // slim edge trim along the top of the tile
 plane(D-SZ,TH,marbleMat(D-SZ,TH),[0.05,TH/2,(SZ+D)/2],Math.PI/2);    // left wall (shower head wall)
 // re-cover the window opening area with the window (tile stops at the sash)
 box(60,108,54,84,D-0.3,D,new THREE.MeshStandardMaterial({color:'#dfe9ee',emissive:'#e8f0f4',emissiveIntensity:0.9}),false);
