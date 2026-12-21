@@ -543,7 +543,8 @@ export default async (req: Request, context: Context) => {
         const now = new Date().toISOString(); if (!l.viewedAt) l.viewedAt = now; l.lastViewedAt = now; l.views = (l.views || 0) + 1
         await store().setJSON("leads", leads)
       }
-      const first = String(page.first || l.name || "").trim().split(/\s+/)[0] || ""
+      // Names typed on the lead page editor show as typed (two names allowed); otherwise the lead's first name
+      const first = String(page.first || "").trim() || String(l.name || "").trim().split(/\s+/)[0] || ""
       return json({ first, type: page.type || "Kitchen", spaces: page.spaces || "", stage: page.stage === "ballpark" ? "ballpark" : "consult", consult: page.consult || l.consult || "", length: page.length || "about an hour",
         address: page.address || l.address || "", who: page.who || "Ashley & Greg", concept: page.concept ? `/api/portal/lead-page/${key}/img/${page.concept}` : "", walk: page.walk || "",
         scope: Array.isArray(page.scope) ? page.scope : [], factors: Array.isArray(page.factors) ? page.factors : [], low: Number(page.low) || 0, high: Number(page.high) || 0,
