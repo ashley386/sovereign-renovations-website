@@ -219,6 +219,9 @@ function sixPanel(w,h,t){ const DOOR_SHADE=new THREE.MeshStandardMaterial({color
 // baseboards (stop at the shower tile)
 const bb=(x1,x2,z1,z2)=>box(x1,x2,0,5,z1,z2,M.trim,false);
 bb(0,0.6,WC.z1,WC.z2);  bb(W-0.6,W,0,29); bb(WC.x2+3.5,45.5,0,0.6); bb(106.5,W,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
+// existing short knee walls at each end of the vanity (scan + Ashley, Dec 21): about 42" high and 24" deep,
+// wall color on the body with a trim-white cap on top and a baseboard on the front
+for(const [a,b] of [[WC.x2+3.5,45.5],[106.5,W]]){ box(a,b,0,41,0,24,M.paint); box(a,b,41,42.25,0,25,M.trim); bb(a,b,24,24.6); }
 
 // ---------- walk-in zero-entry shower along the old tub wall: x 0..112, z 68..110.5 ----------
 // shower head on the left wall (x=0); knee wall with glass on top beside it; open walk-in toward the far wall
