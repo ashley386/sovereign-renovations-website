@@ -28,7 +28,7 @@ body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
 <div id="bar">
 <button id="tour">&#9654; Guided tour</button><button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Knee wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
 <button id="tile">Wall tile: brick</button>
-<button id="lay" aria-pressed="false">Shower: walk-in</button>
+<button id="lay" aria-pressed="false" style="display:none">Shower: walk-in</button><!-- walk-through layout retired Dec 21: it moved the shower head, which stays put -->
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
 <script type="module">
@@ -287,7 +287,7 @@ grab([66,34,D-2.2],[100,34,D-2.2],[0,0,-1]); grab([2.2,32,90],[2.2,60,90],[1,0,0
 grab([34,33,PZ1-2.2],[60,33,PZ1-2.2],[0,0,-1]); grab([34,33,PZ2+2.2],[60,33,PZ2+2.2],[0,0,1]);   // both faces of the knee wall
 TARGET=scene;
 const LAYOUT_Q=new URLSearchParams(location.search).get('layout');
-let LAYOUT = LAYOUT_Q==='through' ? 'B' : 'A';
+let LAYOUT = 'A';   // walk-in only (the walk-through option moved the head)
 function setLayout(L){ LAYOUT=L; layoutA.visible=L==='A'; layoutB.visible=L==='B'; }
 setLayout(LAYOUT);
 
@@ -297,12 +297,14 @@ setLayout(LAYOUT);
 // a 24" two-door sink base each side with a false drawer front on top, and a 12.5" three-drawer stack in the middle
 { const X1=45.5, X2=106.5, Dp=22, H=34.5, CL=69.5, CR=82;
   box(X1,X2,0,4,0,Dp-3,M.trim,false); box(X1,X2,4,H-1.5,0,Dp-0.5,M.cab);
-  const panel=(a,b,y0,y1)=>bowen(a,b,y0,y1,Dp-0.6,3,true);      // Bowen door: 3" mitered frame, square raised panel
+  // existing doors and drawer fronts stay (Ashley, Dec 21): raised panels everywhere, round knobs; the whole vanity just gets painted
+  const panel=(a,b,y0,y1)=>bowen(a,b,y0,y1,Dp-0.6,2.5,true);
+  const knob=(x,y)=>{ const k=new THREE.Mesh(new THREE.SphereGeometry(0.65,14,10),M.metal); k.position.set(x,y,Dp+0.9); scene.add(k); const st=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.9,10),M.metal); st.rotation.x=Math.PI/2; st.position.set(x,y,Dp+0.3); scene.add(st); };
   for(const [a,b] of [[X1,CL],[CR,X2]]){ const m=(a+b)/2;
-    bowen(a+0.4,b-0.4,H-8.5,H-2,Dp-0.6,1.75,false); cyl(0.25,4,M.metal,[m,H-5.2,Dp+0.9],'x');   // five-piece false drawer front
+    bowen(a+0.4,b-0.4,H-8.5,H-2,Dp-0.6,1.75,true);   // existing raised-panel false drawer front (no hardware)
     panel(a+0.4,m-0.2,5,H-9); panel(m+0.2,b-0.4,5,H-9);                                              // two doors
-    cyl(0.25,4,M.metal,[m-1.6,H-14,Dp+0.9]); cyl(0.25,4,M.metal,[m+1.6,H-14,Dp+0.9]); }
-  { const dh=(H-2-5)/3; for(let k=0;k<3;k++){ const y0=5+k*dh; bowen(CL+0.4,CR-0.4,y0+0.3,y0+dh-0.3,Dp-0.6,1.75,false); cyl(0.25,4,M.metal,[(CL+CR)/2,y0+dh/2,Dp+0.9],'x'); } }
+    knob(m-1.8,H-12); knob(m+1.8,H-12); }
+  { const dh=(H-2-5)/3; for(let k=0;k<3;k++){ const y0=5+k*dh; bowen(CL+0.4,CR-0.4,y0+0.3,y0+dh-0.3,Dp-0.6,1.75,true); knob((CL+CR)/2,y0+dh/2); } }
   box(X1-0.5,X2,H-1.5,H,0,Dp+1,M.counter); box(X1-0.5,CL,H,H+4,0,0.75,M.counter); box(CR,X2,H,H+4,0,0.75,M.counter);   // 4" backsplash, stopping at the tower
   for(const sx of [(X1+CL)/2,(CR+X2)/2]){ { const sk=new THREE.Mesh(new THREE.CylinderGeometry(1,1,0.1,40),new THREE.MeshStandardMaterial({color:'#efe9df',roughness:0.2})); sk.scale.set(8.5,1,6.8); sk.position.set(sx,H+0.02,11); scene.add(sk); }   // existing oval undermount sink
     const post=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.9,6,20),M.metal); post.position.set(sx,H+3,3); scene.add(post);
@@ -338,7 +340,7 @@ setLayout(LAYOUT);
 }
 // countertop tower between the sinks (painted to match the vanity)
 { const xc=(69.5+82)/2, tw=12.5, td=10, y0=34.5, y1=86;   /* sits right on the countertop, about 51" tall */ box(xc-tw/2,xc+tw/2,y0,y1+1.5,0.8,td,M.cab); crown(xc-tw/2,xc+tw/2,0.8,td,y1+0.25);   // carcass with a 1.5" frieze, then mitered crown on three sides
-  const dh=(y1-y0-1.5)/2;   // two equal stacked Bowen doors, each the full width of the tower
+  const dh=(y1-y0-1.5)/2;   // two equal stacked raised-panel doors to match the existing vanity, each the full width of the tower
   for(let k=0;k<2;k++){ const a=y0+0.5+k*(dh+0.5); bowen(xc-tw/2+0.3,xc+tw/2-0.3,a,a+dh,td,2,true);
     const kn=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),M.metal); kn.position.set(xc+tw/2-2.2,k?a+3:a+dh-3,td+1.2); scene.add(kn); } }
 // ---------- toilet room: existing toilet + grab bar ----------
@@ -393,7 +395,7 @@ const TOUR=[
   ['entry','Welcome in. The old tub and shower stall become one zero-entry walk-in shower along the back wall.'],
   ['shower','No curb to step over: the tile floor runs straight in, draining to a round drain where the old one is.'],
   ['inside',()=>LAYOUT==='B'?'Walk-through option: the knee wall sits in the middle with glass on top, an open way in at each end, and a grab bar on each side.':'The knee wall sits beside the shower head, with glass only on top, and a grab bar on each side.'],
-  ['vanity','Your vanity and countertops stay. The vanity gets new Bowen doors, fresh paint and a storage tower.'],
+  ['vanity','Your vanity, doors and countertops stay. A storage cabinet goes on the counter between the sinks, and it all gets fresh paint.'],
   ['toilet','The toilet room keeps its spot, with a grab bar beside the toilet.'],
   ['front','Warm textured tile with a soft woven look on the floor and glossy warm white tile in the shower, chosen to go with your countertops.'] ];
 const tourBtn=document.getElementById('tour'), cap=document.getElementById('cap'); let tour=null;
