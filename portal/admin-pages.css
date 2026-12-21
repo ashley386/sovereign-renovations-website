@@ -113,3 +113,9 @@
 .msg-meta { font-size: 12px; color: #8f897e; }
 .msg-empty { font-size: 14px; color: #8f897e; margin: 0; }
 .msg-ok { font-size: 14px; color: #5f7a4e; margin: 8px 0 0; }
+
+/* Lead page: draft for review */
+.le-draft { background: #fbf6ea; border: 1px dashed #b8955a; padding: 14px 16px; margin: 18px 0 6px; font-size: 14px; color: var(--sr-ink); }
+.le-draft .le-btns { margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.le-linkbtn { background: none; border: 0; padding: 0; color: #8a6a2f; text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+.le-draft-hint { margin-top: 6px; }

@@ -80,7 +80,9 @@
             <label>Note under the ballpark (optional)<input name="note" placeholder="For example: appliances not included"></label>
             <label>QuickBooks pay link for the deposit<input name="payUrl" placeholder="Paste the invoice&rsquo;s pay link"></label>
             </div>
-            <div class="lv-btns"><button class="sr-btn" type="submit" id="le-save">Save page</button><span class="le-msg" id="le-msg"></span></div>
+            <div class="le-draft" id="le-draft" hidden></div>
+            <div class="lv-btns"><button class="sr-btn" type="submit" id="le-save">Publish to their page</button><button class="sr-btn ghost" type="button" id="le-savedraft">Save draft</button><span class="le-msg" id="le-msg"></span></div>
+            <p class="ci-src le-draft-hint">Save draft keeps changes off their page so Greg can review the ballpark. Publish puts it on their page.</p>
         </form>
 
         <aside class="le-side">

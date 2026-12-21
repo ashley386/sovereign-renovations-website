@@ -13,7 +13,7 @@
     'Laundry room': { scope: ['Removal of existing cabinets, counters and finishes', 'New cabinets and storage', 'New countertop and sink', 'Tile or LVP flooring', 'New lighting', 'Repaint walls and trim', 'Personalized design: in-home consultation, design board, 3D renderings and an easy online selection process'],
       factors: ['Cabinets: Cabinet line, storage and hanging space', 'Surfaces: Countertop, backsplash and flooring', 'Finishes: Sink, faucet, lighting and hardware'] }
   };
-  var f = $('le-form'), lead = null, page = {}, link = '', concept = '';
+  var f = $('le-form'), lead = null, page = {}, link = '', concept = '', draft = null, draftLink = '';
 
   function P() { return window.SRPortal && window.SRPortal.mode === 'live' ? window.SRPortal : null; }
   function api(path, o) { return P().api(path, o); }
@@ -65,11 +65,42 @@
   f.addEventListener('submit', function (e) {
     e.preventDefault(); var b = $('le-save'); b.disabled = true; b.textContent = 'Saving…';
     var data = body();
-    if (data.stage === 'ballpark' && !(data.low && data.high)) { if (!confirm('There’s no ballpark range yet. Their page will say “Coming soon.” Save anyway?')) { b.disabled = false; b.textContent = 'Save page'; return; } }
+    if (data.stage === 'ballpark' && !(data.low && data.high)) { if (!confirm('There’s no ballpark range yet. Their page will say “Coming soon.” Save anyway?')) { b.disabled = false; b.textContent = 'Publish to their page'; return; } }
     api('leads/' + encodeURIComponent(ID) + '/page', { method: 'PUT', body: JSON.stringify(data) }).then(function (r) {
-      lead = r.lead; page = r.page; link = r.link; drawLead(); setImg(page.concept); msg('le-msg', 'Saved. Their page is up to date.');
-    }).catch(function () { msg('le-msg', 'That didn’t save. Please try again.'); }).then(function () { b.disabled = false; b.textContent = 'Save page'; });
+      lead = r.lead; page = r.page; link = r.link; draft = null; drawLead(); drawDraft(); setImg(page.concept); msg('le-msg', 'Published. Their page is up to date.');
+    }).catch(function () { msg('le-msg', 'That didn’t save. Please try again.'); }).then(function () { b.disabled = false; b.textContent = 'Publish to their page'; });
   });
+
+  // Draft for review: saved without changing the lead's page, so Greg can look it over and adjust the ballpark first.
+  function draftUrl() { return lead && lead.pageKey && lead.draftKey ? location.origin + '/portal/lead.html?k=' + lead.pageKey + '&preview=1&d=' + lead.draftKey : ''; }
+  function drawDraft() {
+    var box = $('le-draft'); if (!box) return;
+    draftLink = draftUrl();
+    box.hidden = !draft;
+    if (!draft) return;
+    var who = (draft.by || '').split('@')[0]; who = who ? who.replace(/^./, function (c) { return c.toUpperCase(); }) : '';
+    box.innerHTML = '<b>Draft in progress</b> &middot; not on their page yet' + (draft.updatedAt ? ' &middot; saved ' + esc(when(draft.updatedAt)) + (who ? ' by ' + esc(who) : '') : '') +
+      '<div class="le-btns"><a class="sr-btn ghost" target="_blank" rel="noopener" href="' + esc(draftLink) + '">Preview draft</a>' +
+      '<button type="button" class="sr-btn ghost" id="le-greg">Send to Greg to review</button>' +
+      '<button type="button" class="le-linkbtn" id="le-discard">Discard draft</button></div><p class="le-msg" id="le-draft-msg"></p>';
+    $('le-greg').onclick = function () {
+      var name = (lead.name || 'the lead'), t = 'Greg, ' + name + '\u2019s ' + room() + ' concept & ballpark is ready for you to look over.\n\nPreview (what they\u2019ll see): ' + draftLink +
+        '\n\nTo change the ballpark, open their lead and click Save draft: ' + location.origin + '/portal/admin-lead.html?lead=' + encodeURIComponent(ID) + '\n\nLet me know when it looks good and I\u2019ll send it.';
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { msg('le-draft-msg', 'Copied. Paste it into a text to Greg.'); })
+        .catch(function () { prompt('Copy this and text it to Greg:', t); });
+    };
+    $('le-discard').onclick = function () {
+      if (!confirm('Discard the draft? Their page stays as it is now.')) return;
+      api('leads/' + encodeURIComponent(ID) + '/page', { method: 'PUT', body: JSON.stringify({ discardDraft: true }) }).then(function () { location.reload(); });
+    };
+  }
+  $('le-savedraft').onclick = function () {
+    var b = $('le-savedraft'); b.disabled = true; b.textContent = 'Saving\u2026';
+    var data = body(); data.draft = true;
+    api('leads/' + encodeURIComponent(ID) + '/page', { method: 'PUT', body: JSON.stringify(data) }).then(function (r) {
+      lead = r.lead; draft = r.draft; link = r.link; drawLead(); drawDraft(); msg('le-msg', 'Draft saved. Their page hasn\u2019t changed.');
+    }).catch(function () { msg('le-msg', 'That didn\u2019t save. Please try again.'); }).then(function () { b.disabled = false; b.textContent = 'Save draft'; });
+  };
 
   // Concept picture
   $('le-file').addEventListener('change', function () {
@@ -150,7 +181,7 @@
   function start() {
     if (!P()) { document.querySelector('.ap-main').innerHTML = '<p class="ap-empty">Sign in to edit lead pages.</p>'; return; }
     if (!ID) { document.querySelector('.ap-main').innerHTML = '<p class="ap-empty">Open a lead from the Leads list.</p>'; return; }
-    api('leads/' + encodeURIComponent(ID) + '/page').then(function (r) { lead = r.lead; page = r.page || {}; drawLead(); fillForm(); })
+    api('leads/' + encodeURIComponent(ID) + '/page').then(function (r) { lead = r.lead; draft = r.draft || null; page = draft || r.page || {}; drawLead(); fillForm(); drawDraft(); })
       .catch(function () { document.querySelector('.ap-main').innerHTML = '<p class="ap-empty">Couldn&rsquo;t find that lead. <a href="admin-home.html#leads">Back to leads</a></p>'; });
   }
   function showSpaces() { $('le-spaces-l').hidden = f.type.value !== 'Multiple spaces'; }

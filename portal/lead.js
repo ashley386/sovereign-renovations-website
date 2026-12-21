@@ -6,12 +6,12 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
   function money(n) { return '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
-  var q = new URLSearchParams(location.search), KEY = (q.get('k') || '').replace(/[^a-f0-9]/g, ''), PREVIEW = q.get('preview') === '1';
+  var q = new URLSearchParams(location.search), KEY = (q.get('k') || '').replace(/[^a-f0-9]/g, ''), PREVIEW = q.get('preview') === '1', DRAFT = (q.get('d') || '').replace(/[^a-f0-9]/g, '');
   var ROOM = { Kitchen: 'kitchen', Bathroom: 'bathroom', 'Primary bath': 'primary bath', 'Powder room': 'powder room', 'Laundry room': 'laundry room', Mudroom: 'mudroom', 'Feature wall': 'feature wall', 'Fireplace wall': 'fireplace wall' };
   var D = null;
 
   function api(path, opts) {
-    return fetch('/api/portal/lead-page/' + KEY + (path || ''), Object.assign({ headers: Object.assign({ 'Content-Type': 'application/json' }, PREVIEW ? { 'X-Preview': '1' } : {}) }, opts || {}))
+    return fetch('/api/portal/lead-page/' + KEY + (path || '') + (DRAFT ? '?d=' + DRAFT : ''), Object.assign({ headers: Object.assign({ 'Content-Type': 'application/json' }, PREVIEW ? { 'X-Preview': '1' } : {}) }, opts || {}))
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || 'error'), { status: r.status }); return j; }); });
   }
 
@@ -37,7 +37,7 @@
     document.querySelectorAll('.ld-dep').forEach(function (s) { s.textContent = money(d.deposit); });
     document.title = (d.stage === 'consult' ? 'Your ' + room + ' consultation' : 'Your ' + room + ' concept & ballpark') + ' | Sovereign Renovations';
     stageView(d.stage);
-    if (PREVIEW) { var b = $('ld-banner'); b.hidden = false; b.innerHTML = 'Your preview &middot; this is what they see &middot; opening it here doesn&rsquo;t count as them viewing it'; }
+    if (PREVIEW) { var b = $('ld-banner'); b.hidden = false; b.innerHTML = d.draft ? '<b>Draft for review</b> &middot; the client can&rsquo;t see this yet &middot; edit the ballpark on the lead in the admin portal, then publish it' : 'Your preview &middot; this is what they see &middot; opening it here doesn&rsquo;t count as them viewing it'; }
 
     // Consultation
     if (d.consult) {

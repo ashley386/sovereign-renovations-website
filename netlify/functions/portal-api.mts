@@ -531,7 +531,11 @@ export default async (req: Request, context: Context) => {
     const leads = ((await store().get("leads", { type: "json" })) || []) as any[]
     const l = id ? leads.find((x) => x.id === id) : null
     if (!l) return json({ error: "not-found" }, 404)
-    const page = ((await store().get(`leadpage/${l.id}`, { type: "json" })) || {}) as any
+    // A draft (concept & ballpark Ashley and Greg are still working on) is shown only with the lead's secret draft key (?d=...).
+    const dk = String(new URL(req.url).searchParams.get("d") || "").replace(/[^a-f0-9]/g, "")
+    const isDraft = !!(dk && l.draftKey && dk === l.draftKey)
+    const draftPage = isDraft ? ((await store().get(`leadpage-draft/${l.id}`, { type: "json" })) as any) : null
+    const page = (draftPage || (await store().get(`leadpage/${l.id}`, { type: "json" })) || {}) as any
     if (req.method === "GET" && parts[2] === "img" && parts[3]) {
       if (/^(cp|au)-/.test(clean(parts[3]))) return new Response("Not found", { status: 404 }) // consult photos and recordings are internal, never on the lead's page
       const got = await files().getWithMetadata(`lead-${l.id}/${clean(parts[3])}`, { type: "arrayBuffer" })
@@ -539,7 +543,7 @@ export default async (req: Request, context: Context) => {
       return new Response(got.data as ArrayBuffer, { headers: { "Content-Type": String((got.metadata as any)?.type || "image/jpeg"), "Cache-Control": "private, max-age=3600" } })
     }
     if (req.method === "GET" && !parts[2]) {
-      if (req.headers.get("x-preview") !== "1") {
+      if (req.headers.get("x-preview") !== "1" && !isDraft) {
         const now = new Date().toISOString(); if (!l.viewedAt) l.viewedAt = now; l.lastViewedAt = now; l.views = (l.views || 0) + 1
         await store().setJSON("leads", leads)
       }
@@ -548,7 +552,7 @@ export default async (req: Request, context: Context) => {
         address: page.address || l.address || "", who: page.who || "Ashley & Greg", concept: page.concept ? `/api/portal/lead-page/${key}/img/${page.concept}` : "", walk: page.walk || "",
         scope: Array.isArray(page.scope) ? page.scope : [], factors: Array.isArray(page.factors) ? page.factors : [], low: Number(page.low) || 0, high: Number(page.high) || 0,
         deposit: page.deposit === undefined || page.deposit === "" ? 1500 : Number(page.deposit) || 0, payUrl: page.payUrl || "", note: page.note || "",
-        agreement: l.agreement ? { name: l.agreement.name, at: l.agreement.at } : null, paid: l.status === "paid" || l.status === "project", declined: !!l.declinedAt })
+        agreement: l.agreement ? { name: l.agreement.name, at: l.agreement.at } : null, paid: l.status === "paid" || l.status === "project", declined: !!l.declinedAt, draft: !!draftPage })
     }
     if (req.method === "POST" && parts[2] === "act") {
       const b = await req.json().catch(() => ({})) as any
@@ -747,7 +751,7 @@ export default async (req: Request, context: Context) => {
     // Lead page (admin): GET/PUT leads/:id/page, POST leads/:id/upload (concept picture), POST leads/:id/email {subject,text}
     if (parts[1] && parts[2]) {
       const l = leads.find((x) => x.id === parts[1]); if (!l) return json({ error: "not-found" }, 404)
-      if (parts[2] === "page" && req.method === "GET") return json({ lead: withNext(l), page: (await store().get(`leadpage/${l.id}`, { type: "json" })) || null })
+      if (parts[2] === "page" && req.method === "GET") return json({ lead: withNext(l), page: (await store().get(`leadpage/${l.id}`, { type: "json" })) || null, draft: (await store().get(`leadpage-draft/${l.id}`, { type: "json" })) || null })
       if (parts[2] === "page" && req.method === "PUT") {
         const b = await req.json().catch(() => null) as any; if (!b || typeof b !== "object") return json({ error: "bad-json" }, 400)
         const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n)
@@ -757,8 +761,17 @@ export default async (req: Request, context: Context) => {
           factors: (Array.isArray(b.factors) ? b.factors : []).slice(0, 10).map((f: any) => ({ t: str(f?.t, 60), d: str(f?.d, 200) })).filter((f: any) => f.t),
           low: Number(b.low) || 0, high: Number(b.high) || 0, deposit: b.deposit === "" || b.deposit === undefined ? "" : Number(b.deposit) || 0,
           payUrl: /^https?:\/\//i.test(str(b.payUrl, 600)) ? str(b.payUrl, 600) : "", note: str(b.note, 1000), updatedAt: new Date().toISOString(), by: me.email }
-        await store().setJSON(`leadpage/${l.id}`, page)
         if (!l.pageKey) { l.pageKey = token(); await store().setJSON(`leadkey/${l.pageKey}`, { id: l.id }) }
+        // Draft: saved for Ashley and Greg to review; the lead's page doesn't change until it's published.
+        if (b.draft === true) {
+          await store().setJSON(`leadpage-draft/${l.id}`, page)
+          if (!l.draftKey) l.draftKey = token()
+          await store().setJSON("leads", leads)
+          return json({ ok: true, draft: page, lead: withNext(l), link: `${SITE}/portal/lead.html?k=${l.pageKey}`, draftLink: `${SITE}/portal/lead.html?k=${l.pageKey}&preview=1&d=${l.draftKey}` })
+        }
+        if (b.discardDraft === true) { await store().delete(`leadpage-draft/${l.id}`); return json({ ok: true, lead: withNext(l) }) }
+        await store().setJSON(`leadpage/${l.id}`, page)
+        await store().delete(`leadpage-draft/${l.id}`)   // publishing replaces any draft
         l.stage = page.stage; if (page.consult) l.consult = page.consult
         l.room = (page.type === "Multiple spaces" ? page.spaces : page.type).toLowerCase() || "project"
         if (page.stage === "consult" && page.consult && (l.status === "new" || l.status === "contacted")) setStatus(l, "consult")
