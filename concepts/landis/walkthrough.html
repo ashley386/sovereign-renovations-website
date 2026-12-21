@@ -163,8 +163,8 @@ const W=112, D=113, WC={x2:34.5, z1:-43, z2:23};
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+8,D+WC.z1*-1+8),M.floor); floor.rotation.x=-Math.PI/2; floor.position.set(W/2,0,(D+WC.z1)/2); floor.receiveShadow=true;
 floorTex.repeat.set((W+8)/96,(D-WC.z1+8)/48); scene.add(floor);
 plane(W+10,D-WC.z1+10,M.ceiling,[W/2,CEIL,(D+WC.z1)/2],0,Math.PI/2);
-wallZ(0,WC.z1-4,D+4,+1,[[28,60,0,80]]);               // left wall with the bedroom-side door (shower head wall past it)
-wallZ(W,-4,D+4,-1,[[32,62,0,80]]);                    // far wall with the entrance doorway
+wallZ(0,WC.z1-4,D+4,+1,[[28,60,0,80]]);               // left wall with the closet door (shower head wall past it)
+wallZ(W,-4,D+4,-1,[[32,62,0,80]]);                    // far wall with the bedroom door
 wallX(D,0,W,-1,[[60,108,54,84]]);                     // back wall (old tub wall) with window
 wallX(0,WC.x2+3.5,W,+1);                              // vanity wall
 wallX(WC.z1,0,WC.x2+3.5,+1);                          // toilet room back wall
@@ -174,20 +174,41 @@ box(0,4,0,CEIL,WC.z2,WC.z2+3.5,M.paint); box(32,WC.x2+3.5,0,CEIL,WC.z2,WC.z2+3.5
 box(W-0.8,W,0,80,29,32,M.trim,false); box(W-0.8,W,0,80,62,65,M.trim,false); box(W-0.8,W,80,83.5,29,65,M.trim,false);   // entrance casing
 box(W-0.4,W,46,50.5,24.2,27,M.trim,false);   // light switch plate beside the entrance
 box(0,0.8,0,80,26.5,28,M.trim,false); box(0,0.8,0,80,60,62.5,M.trim,false); box(0,0.8,80,83.5,26.5,62.5,M.trim,false);   // left door casing
-{ const g=new THREE.Group(); const sl=new THREE.Mesh(new THREE.BoxGeometry(31.5,79.5,1.4),M.door); sl.position.set(15.75,39.75,0.7); sl.castShadow=true; g.add(sl);
-  for(const [y0,y1] of [[8,36],[42,74]]) for(const xc of [8.5,23]){ const pn=new THREE.Mesh(new THREE.BoxGeometry(11,y1-y0,0.5),M.door); pn.position.set(xc,(y0+y1)/2,1.5); g.add(pn); }
+{ const g=new THREE.Group(); g.add(sixPanel(31.5,79.5,1.4));
   const kn=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); kn.position.set(29,36,2.6); g.add(kn);
   g.position.set(0.3,0.25,28.3); g.rotation.y=-0.15; scene.add(g); }   // closet door, open into the bathroom against the toilet-room side
 { const cl=new THREE.MeshStandardMaterial({color:'#e6dfd2',roughness:0.9}); const cf=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#b5a68c',roughness:0.95})); cf.rotation.x=-Math.PI/2; cf.position.set(-T-20,0.02,44); scene.add(cf);
   box(-T-41,-T-40,0,CEIL,24,64,cl,false); box(-T-26,-T-14,66,67.5,24,64,M.trim,false); const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,40,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); rod.rotation.x=Math.PI/2; rod.position.set(-T-20,64,44); scene.add(rod); }   // closet beyond the left door: shelf and rod   // floor beyond the left door
-{ const hall=new THREE.Mesh(new THREE.PlaneGeometry(40,34),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); hall.rotation.x=-Math.PI/2; hall.position.set(W+T+20,0.02,47); scene.add(hall); }   // floor beyond the doorway
+{ const hall=new THREE.Mesh(new THREE.PlaneGeometry(40,34),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); hall.rotation.x=-Math.PI/2; hall.position.set(W+T+20,0.02,47); scene.add(hall);
+  const bd=new THREE.Group(); bd.add(sixPanel(29.5,79.5,1.4)); const kn=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),M.metal); kn.position.set(26.5,36,2.6); bd.add(kn);
+  bd.position.set(W+T+0.3,0.25,32.3); bd.rotation.y=-0.1; scene.add(bd); }   // bedroom door, open out into the bedroom   // floor beyond the doorway
 box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(1,35,80,83.5,WC.z2+3.5,WC.z2+4.3,M.trim,false);
 // window: daylight glass, sash, casing
 { const sky=new THREE.MeshStandardMaterial({color:'#dfe9ee',emissive:'#e8f0f4',emissiveIntensity:0.9}); const z=D;
   box(60,108,54,84,z+1,z+1.2,sky,false); box(60,108,54,55.6,z-0.2,z+1,M.trim,false); box(60,108,82.4,84,z-0.2,z+1,M.trim,false);
   box(60,61.6,54,84,z-0.2,z+1,M.trim,false); box(106.4,108,54,84,z-0.2,z+1,M.trim,false); box(83.2,84.8,54,84,z-0.2,z+1,M.trim,false); box(60,108,68.2,69.8,z-0.4,z+1,M.trim,false); }
+// crown molding: ogee profile 3.4" tall projecting 2.75", mitered around the front and both sides of a box (xL..xR, back zB..front zF), starting at height yb
+function crown(xL,xR,zB,zF,yb){
+  const P=[[0,0],[0.35,0],[0.4,0.45]]; for(let i=0;i<=12;i++){ const t=i/12; P.push([0.4+2.0*t, 0.45+2.35*t + 0.55*Math.sin(t*Math.PI*2)*(1-t)]); }
+  P.push([2.55,2.95],[2.75,3.0],[2.75,3.4],[0,3.4]);
+  const sh=new THREE.Shape(P.map(([u,v])=>new THREE.Vector2(u,v)));
+  const mat=M.cab.clone(); mat.side=THREE.DoubleSide;
+  const piece=(map)=>{ const g=new THREE.ExtrudeGeometry(sh,{depth:1,steps:1,bevelEnabled:false}); const a=g.attributes.position;
+    for(let i=0;i<a.count;i++){ const [x,y,z]=map(a.getX(i),a.getY(i),a.getZ(i)>0.5); a.setXYZ(i,x,y,z); }
+    g.computeVertexNormals(); const m=new THREE.Mesh(g,mat); m.castShadow=true; m.receiveShadow=true; scene.add(m); };
+  piece((u,v,e)=>[e?xR+u:xL-u, yb+v, zF+u]);   // front
+  piece((u,v,e)=>[xL-u, yb+v, e?zF+u:zB]);     // left side
+  piece((u,v,e)=>[xR+u, yb+v, e?zF+u:zB]);     // right side
+  box(xL-2.75,xR+2.75,yb+3.4,yb+3.65,zB,zF+2.75,M.cab); }   // flat top over the crown
+// six-panel door leaf: local x 0..w, y 0..h, z 0..t; raised panels on both faces
+function sixPanel(w,h,t){ const g=new THREE.Group(); const sl=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),M.door); sl.position.set(w/2,h/2,t/2); sl.castShadow=sl.receiveShadow=true; g.add(sl);
+  const st=4.5, pw=(w-3*st)/2, rows=[[8.5,32],[37.5,63],[67,h-4.5]];
+  for(const [y0,y1] of rows) for(const x0 of [st,2*st+pw]) for(const [zf,s] of [[t,1],[0,-1]]){
+    const b=new THREE.Mesh(new THREE.BoxGeometry(pw,y1-y0,0.25),M.door); b.position.set(x0+pw/2,(y0+y1)/2,zf+s*0.12); g.add(b);
+    const f=new THREE.Mesh(new THREE.BoxGeometry(pw-3,y1-y0-3,0.25),M.door); f.position.set(x0+pw/2,(y0+y1)/2,zf+s*0.37); g.add(f); }
+  return g; }
 // toilet room door, open against the left wall
-{ const g=new THREE.Group(); g.position.set(4,0,WC.z2+1.5); scene.add(g); const leaf=new THREE.Mesh(new THREE.BoxGeometry(1.4,80,28),M.door); leaf.position.set(0.7,40,-14); leaf.castShadow=true; g.add(leaf);
+{ const g=new THREE.Group(); g.position.set(4,0,WC.z2+1.5); scene.add(g); const leaf=sixPanel(28,80,1.4); leaf.rotation.y=Math.PI/2; g.add(leaf);
   const k=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),M.metal); k.position.set(2,36,-25.5); g.add(k); }
 // baseboards (stop at the shower tile)
 const bb=(x1,x2,z1,z2)=>box(x1,x2,0,5,z1,z2,M.trim,false);
@@ -307,7 +328,7 @@ setLayout(LAYOUT);
   }
 }
 // countertop tower between the sinks (painted to match the vanity)
-{ const xc=(69.5+82)/2, tw=12.5, td=10, y0=34.5, y1=86;   /* sits right on the countertop, about 51" tall */ box(xc-tw/2,xc+tw/2,y0,y1,0.8,td,M.cab); box(xc-tw/2-0.5,xc+tw/2+0.5,y1,y1+1.2,0.8,td+0.5,M.cab);
+{ const xc=(69.5+82)/2, tw=12.5, td=10, y0=34.5, y1=86;   /* sits right on the countertop, about 51" tall */ box(xc-tw/2,xc+tw/2,y0,y1+1.5,0.8,td,M.cab); crown(xc-tw/2,xc+tw/2,0.8,td,y1+0.25);   // carcass with a 1.5" frieze, then mitered crown on three sides
   const dh=(y1-y0-1.5)/2;   // two equal stacked Bowen doors, each the full width of the tower
   for(let k=0;k<2;k++){ const a=y0+0.5+k*(dh+0.5); bowen(xc-tw/2+0.3,xc+tw/2-0.3,a,a+dh,td,2,true);
     const kn=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),M.metal); kn.position.set(xc+tw/2-2.2,k?a+3:a+dh-3,td+1.2); scene.add(kn); } }
@@ -330,8 +351,6 @@ setLayout(LAYOUT);
   add(new THREE.CylinderGeometry(2.2,2.8,8,24),ceramic,103.5,34.5+4,8);
   for(let i=0;i<9;i++){ const a=i/9*Math.PI*2, tilt=0.18+rnd()*0.25, h=14+rnd()*8; add(new THREE.CylinderGeometry(0.12,0.12,h,6),sage,103.5+Math.cos(a)*tilt*h/2,34.5+8+h/2,8+Math.sin(a)*tilt*h/2,Math.sin(a)*tilt,0,-Math.cos(a)*tilt);
     for(let k=0;k<6;k++){ const t=0.3+k*0.12; add(new THREE.SphereGeometry(0.9,10,8).scale(1,0.15,1),sage,103.5+Math.cos(a)*tilt*h*t+(rnd()-0.5)*1.5,34.5+8+h*t,8+Math.sin(a)*tilt*h*t+(rnd()-0.5)*1.5,rnd(),rnd(),rnd()); } }
-  // towel bar + towel on the far wall outside the shower
-  cyl(0.4,22,M.metal,[W-2,48,50],'z'); add(new THREE.BoxGeometry(1.6,24,18),cloth2,W-2.4,37,50);
   TARGET=scene; }
 
 // ---------- lights ----------
