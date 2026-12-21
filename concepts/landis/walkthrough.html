@@ -357,7 +357,7 @@ const TOUR=[
   ['inside',()=>LAYOUT==='B'?'Walk-through option: the knee wall sits in the middle with glass on top, an open way in at each end, and a grab bar on each side.':'The knee wall sits beside the shower head, with glass only on top, and a grab bar on each side.'],
   ['vanity','Your vanity and countertops stay. The vanity gets new Bowen doors, fresh paint and a storage tower.'],
   ['toilet','The toilet room keeps its spot, with a grab bar beside the toilet.'],
-  ['front','Warm limestone-look tile on the floor and glossy warm white tile in the shower, chosen to go with your countertops.'] ];
+  ['front','Warm textured tile with a soft woven look on the floor and glossy warm white tile in the shower, chosen to go with your countertops.'] ];
 const tourBtn=document.getElementById('tour'), cap=document.getElementById('cap'); let tour=null;
 function tourStep(){ if(!tour) return; if(tour.i>=TOUR.length){ stopTour(); return; }
   const [v,txt]=TOUR[tour.i++]; go(v); target.slow=true; cap.textContent=typeof txt==='function'?txt():txt; cap.style.display='block'; tour.t=setTimeout(tourStep,6500); }
