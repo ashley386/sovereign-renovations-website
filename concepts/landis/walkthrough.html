@@ -156,13 +156,14 @@ function wallZ(x,z1,z2,side,openings=[]){ const xx=side>0?[x-T,x]:[x,x+T]; let c
 
 // ---------- shell (inches, from the Polycam scan) ----------
 // Main room: x 0..112 (left wall .. far wall), z 0..113 (vanity wall .. old tub wall), measured from the Polycam mesh.
-// Entrance: 30" doorway in the far wall (x=112) at z 32..62, light switch beside it; the left wall is solid.
+// Doors (Houzz Pro plan + scan, Dec 21): 32" door in the left wall (x=0) at z 28..60, swinging into the bathroom, hinged at the toilet-room end;
+// and a 30" doorway in the far wall (x=112) at z 32..62 (door swings out), light switch beside it.
 // Toilet room in the corner: x 0..34.5, z -43..23, door on its z=23 side.
 const W=112, D=113, WC={x2:34.5, z1:-43, z2:23};
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+8,D+WC.z1*-1+8),M.floor); floor.rotation.x=-Math.PI/2; floor.position.set(W/2,0,(D+WC.z1)/2); floor.receiveShadow=true;
 floorTex.repeat.set((W+8)/96,(D-WC.z1+8)/48); scene.add(floor);
 plane(W+10,D-WC.z1+10,M.ceiling,[W/2,CEIL,(D+WC.z1)/2],0,Math.PI/2);
-wallZ(0,WC.z1-4,D+4,+1);                             // left wall (solid, shower head wall)
+wallZ(0,WC.z1-4,D+4,+1,[[28,60,0,80]]);               // left wall with the bedroom-side door (shower head wall past it)
 wallZ(W,-4,D+4,-1,[[32,62,0,80]]);                    // far wall with the entrance doorway
 wallX(D,0,W,-1,[[60,108,54,84]]);                     // back wall (old tub wall) with window
 wallX(0,WC.x2+3.5,W,+1);                              // vanity wall
@@ -172,6 +173,12 @@ box(0,4,0,CEIL,WC.z2,WC.z2+3.5,M.paint); box(32,WC.x2+3.5,0,CEIL,WC.z2,WC.z2+3.5
 // casings
 box(W-0.8,W,0,80,29,32,M.trim,false); box(W-0.8,W,0,80,62,65,M.trim,false); box(W-0.8,W,80,83.5,29,65,M.trim,false);   // entrance casing
 box(W-0.4,W,46,50.5,24.2,27,M.trim,false);   // light switch plate beside the entrance
+box(0,0.8,0,80,26.5,28,M.trim,false); box(0,0.8,0,80,60,62.5,M.trim,false); box(0,0.8,80,83.5,26.5,62.5,M.trim,false);   // left door casing
+{ const g=new THREE.Group(); const sl=new THREE.Mesh(new THREE.BoxGeometry(31.5,79.5,1.4),M.door); sl.position.set(15.75,39.75,0.7); sl.castShadow=true; g.add(sl);
+  for(const [y0,y1] of [[8,36],[42,74]]) for(const xc of [8.5,23]){ const pn=new THREE.Mesh(new THREE.BoxGeometry(11,y1-y0,0.5),M.door); pn.position.set(xc,(y0+y1)/2,1.5); g.add(pn); }
+  const kn=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); kn.position.set(29,36,2.6); g.add(kn);
+  g.position.set(0.3,0.25,28.3); g.rotation.y=-0.15; scene.add(g); }   // left door, open into the room against the toilet-room side
+{ const bed=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); bed.rotation.x=-Math.PI/2; bed.position.set(-T-20,0.02,44); scene.add(bed); } box(-T-41,-T-40,0,CEIL,24,64,new THREE.MeshStandardMaterial({color:'#e6dfd2',roughness:0.9}),false);   // floor beyond the left door
 { const hall=new THREE.Mesh(new THREE.PlaneGeometry(40,34),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); hall.rotation.x=-Math.PI/2; hall.position.set(W+T+20,0.02,47); scene.add(hall); }   // floor beyond the doorway
 box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(1,35,80,83.5,WC.z2+3.5,WC.z2+4.3,M.trim,false);
 // window: daylight glass, sash, casing
@@ -183,7 +190,7 @@ box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4
   const k=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),M.metal); k.position.set(2,36,-25.5); g.add(k); }
 // baseboards (stop at the shower tile)
 const bb=(x1,x2,z1,z2)=>box(x1,x2,0,5,z1,z2,M.trim,false);
-bb(0,0.6,WC.z1,WC.z2); bb(0,0.6,WC.z2+3.5,63); bb(W-0.6,W,0,29); bb(WC.x2+3.5,45.5,0,0.6); bb(106.5,W,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
+bb(0,0.6,WC.z1,WC.z2);  bb(W-0.6,W,0,29); bb(WC.x2+3.5,45.5,0,0.6); bb(106.5,W,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
 
 // ---------- walk-in zero-entry shower along the old tub wall: x 0..112, z 68..110.5 ----------
 // shower head on the left wall (x=0); knee wall with glass on top beside it; open walk-in toward the far wall
