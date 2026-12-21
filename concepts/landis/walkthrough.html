@@ -181,11 +181,11 @@ box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4
   const k=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),M.metal); k.position.set(2,36,-25.5); g.add(k); }
 // baseboards (stop at the shower tile)
 const bb=(x1,x2,z1,z2)=>box(x1,x2,0,5,z1,z2,M.trim,false);
-bb(0,0.6,WC.z1,WC.z2); bb(0,0.6,WC.z2+3.5,66); bb(W-0.6,W,0,29); bb(W-0.6,W,65,66); bb(WC.x2+3.5,45.5,0,0.6); bb(106.5,W,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
+bb(0,0.6,WC.z1,WC.z2); bb(0,0.6,WC.z2+3.5,63); bb(W-0.6,W,0,29); bb(WC.x2+3.5,45.5,0,0.6); bb(106.5,W,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
 
 // ---------- walk-in zero-entry shower along the old tub wall: x 0..112, z 68..110.5 ----------
 // shower head on the left wall (x=0); knee wall with glass on top beside it; open walk-in toward the far wall
-const SX=0, SZ=66;   // old stall and tub fronts both sit about 66" off the vanity wall in the scan
+const SX=0, SZ=63;   // knee wall 3" past the old stall/tub fronts (66" in the scan): bigger shower, still 36.5" clear to the toilet room wall for a walker
 const sfTex=floorTex.clone(); sfTex.repeat.set((W-SX)/96,(D-SZ)/48); const sf=new THREE.Mesh(new THREE.PlaneGeometry(W-SX,D-SZ),new THREE.MeshStandardMaterial({map:sfTex,roughness:0.85})); sf.rotation.x=-Math.PI/2; sf.position.set((SX+W)/2,0.06,(SZ+D)/2); sf.receiveShadow=true;
 scene.add(sf);
 // round drain kept where the existing stall drain is (scan: about 24" off the left wall, 85" off the vanity wall)
@@ -204,7 +204,7 @@ function kneeWall(x1,x2){   // tiled on the shower side, top and end; painted on
 // tile to 84" inside the shower
 const TH=84;
 plane(W-SX,TH,marbleMat(W-SX,TH),[(SX+W)/2,TH/2,D-0.05],Math.PI);    // back wall (window wall)
-plane(D-SZ,TH,marbleMat(D-SZ,TH),[W-0.05,TH/2,(SZ+D)/2],-Math.PI/2); // far wall
+plane(D-65.5,TH,marbleMat(D-65.5,TH),[W-0.05,TH/2,(65.5+D)/2],-Math.PI/2); // far wall (tile starts past the entrance casing)
 plane(D-SZ,TH,marbleMat(D-SZ,TH),[0.05,TH/2,(SZ+D)/2],Math.PI/2);    // left wall (shower head wall)
 // re-cover the window opening area with the window (tile stops at the sash)
 box(60,108,54,84,D-0.3,D,new THREE.MeshStandardMaterial({color:'#dfe9ee',emissive:'#e8f0f4',emissiveIntensity:0.9}),false);
