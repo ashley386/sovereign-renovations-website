@@ -375,7 +375,7 @@ const VIEWS={
   vanity:[[46,EYE,94],[72,50,0]],
   toilet:[[22,EYE,52],[17,28,-38]],
   wide:[[6,EYE+6,40],[80,34,80]],
-  front:[[28,EYE,30],[86,34,96]],
+  front:[[42,EYE,36],[86,34,96]],
 };
 function lookAt(p,l){ const d=new THREE.Vector3(...l).sub(new THREE.Vector3(...p)); yaw=Math.atan2(-d.x,-d.z); pitch=Math.atan2(d.y,Math.hypot(d.x,d.z)); }
 function clampPos(p){ p.x=Math.max(5,Math.min(W-6,p.x)); const zmin = p.x<WC.x2-3 ? WC.z1+30 : 28; p.z=Math.max(zmin,Math.min(D-6,p.z)); return p; }
