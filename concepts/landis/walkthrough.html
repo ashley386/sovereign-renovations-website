@@ -175,14 +175,19 @@ box(W-0.8,W,0,80,29,32,M.trim,false); box(W-0.8,W,0,80,62,65,M.trim,false); box(
 box(W-0.4,W,46,50.5,24.2,27,M.trim,false);   // light switch plate beside the entrance
 box(0,0.8,0,80,26.5,28,M.trim,false); box(0,0.8,0,80,60,62.5,M.trim,false); box(0,0.8,80,83.5,26.5,62.5,M.trim,false);   // left door casing
 { const g=new THREE.Group(); g.add(sixPanel(31.5,79.5,1.4));
-  const kn=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); kn.position.set(29,36,2.6); g.add(kn);
-  g.position.set(0.3,0.25,28.3); g.rotation.y=-0.15; scene.add(g); }   // closet door, open into the bathroom against the toilet-room side
+  const kn=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); kn.position.set(29,36,-1.2); g.add(kn);
+  g.position.set(0.3,0.25,28.3); g.rotation.y=-Math.PI/2; scene.add(g); }   // closet door, closed (Ashley, Dec 21); swings into the bathroom, hinged at the toilet-room end
 { const cl=new THREE.MeshStandardMaterial({color:'#e6dfd2',roughness:0.9}); const cf=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#b5a68c',roughness:0.95})); cf.rotation.x=-Math.PI/2; cf.position.set(-T-20,0.02,44); scene.add(cf);
   box(-T-41,-T-40,0,CEIL,24,64,cl,false); box(-T-26,-T-14,66,67.5,24,64,M.trim,false); const rod=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,40,12),new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35})); rod.rotation.x=Math.PI/2; rod.position.set(-T-20,64,44); scene.add(rod); }   // closet beyond the left door: shelf and rod   // floor beyond the left door
 { const hall=new THREE.Mesh(new THREE.PlaneGeometry(40,34),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); hall.rotation.x=-Math.PI/2; hall.position.set(W+T+20,0.02,47); scene.add(hall);
   const bd=new THREE.Group(); bd.add(sixPanel(29.5,79.5,1.4)); const kn=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),M.metal); kn.position.set(26.5,36,2.6); bd.add(kn);
   bd.position.set(W+T+0.3,0.25,32.3); bd.rotation.y=-0.1; scene.add(bd); }   // bedroom door, open out into the bedroom   // floor beyond the doorway
 box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(1,35,80,83.5,WC.z2+3.5,WC.z2+4.3,M.trim,false);
+// window trim-out (Ashley, Dec 21): 2.5" flat casing on the sides and head with a small cap, a stool that runs past the casing, and an apron under it
+box(57.5,60,54,84,D-0.9,D-0.05,M.trim,false); box(108,110.5,54,84,D-0.9,D-0.05,M.trim,false);   // side casings
+box(57.5,110.5,84,87.5,D-0.9,D-0.05,M.trim,false); box(57,111,87.5,88.2,D-1.4,D-0.05,M.trim,false);   // head casing + cap
+box(56.5,111.5,53.2,54,D-2.2,D-0.05,M.trim,false);   // stool (window sill)
+box(57.5,110.5,50.2,53.2,D-0.8,D-0.05,M.trim,false);   // apron
 // window: daylight glass, sash, casing
 { const sky=new THREE.MeshStandardMaterial({color:'#dfe9ee',emissive:'#e8f0f4',emissiveIntensity:0.9}); const z=D;
   box(60,108,54,84,z+1,z+1.2,sky,false); box(60,108,54,55.6,z-0.2,z+1,M.trim,false); box(60,108,82.4,84,z-0.2,z+1,M.trim,false);
@@ -201,10 +206,11 @@ function crown(xL,xR,zB,zF,yb){
   piece((u,v,e)=>[xR+u, yb+v, e?zF+u:zB]);     // right side
   box(xL-2.75,xR+2.75,yb+3.4,yb+3.65,zB,zF+2.75,M.cab); }   // flat top over the crown
 // six-panel door leaf: local x 0..w, y 0..h, z 0..t; raised panels on both faces
-function sixPanel(w,h,t){ const g=new THREE.Group(); const sl=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),M.door); sl.position.set(w/2,h/2,t/2); sl.castShadow=sl.receiveShadow=true; g.add(sl);
+function sixPanel(w,h,t){ const DOOR_SHADE=new THREE.MeshStandardMaterial({color:'#d9d4c8',roughness:0.6});   // panel bevel reads a touch darker
+ const g=new THREE.Group(); const sl=new THREE.Mesh(new THREE.BoxGeometry(w,h,t),M.door); sl.position.set(w/2,h/2,t/2); sl.castShadow=sl.receiveShadow=true; g.add(sl);
   const st=4.5, pw=(w-3*st)/2, rows=[[8.5,32],[37.5,63],[67,h-4.5]];
   for(const [y0,y1] of rows) for(const x0 of [st,2*st+pw]) for(const [zf,s] of [[t,1],[0,-1]]){
-    const b=new THREE.Mesh(new THREE.BoxGeometry(pw,y1-y0,0.25),M.door); b.position.set(x0+pw/2,(y0+y1)/2,zf+s*0.12); g.add(b);
+    const b=new THREE.Mesh(new THREE.BoxGeometry(pw,y1-y0,0.25),DOOR_SHADE); b.position.set(x0+pw/2,(y0+y1)/2,zf+s*0.12); g.add(b);
     const f=new THREE.Mesh(new THREE.BoxGeometry(pw-3,y1-y0-3,0.25),M.door); f.position.set(x0+pw/2,(y0+y1)/2,zf+s*0.37); g.add(f); }
   return g; }
 // toilet room door, open against the left wall
@@ -234,10 +240,11 @@ function kneeWall(x1,x2){   // tiled on the shower side, top and end; painted on
   const nm=new THREE.MeshStandardMaterial({color:'#d8ccb6',roughness:0.4}), m=(x1+x2)/2; box(m-8,m+8,15,27,PZ2-4,PZ2+0.05,nm,false); box(m-8,m+8,14.5,15,PZ2-4,PZ2+0.1,M.cap,false); }   // niche sits under the grab bar
 // tile to 84" inside the shower
 const TH=84;
-const TS=54;   // window wall and bedroom-side wall: tile stops under the window sill (Ashley, Dec 21)
-plane(W-SX,TS,marbleMat(W-SX,TS),[(SX+W)/2,TS/2,D-0.05],Math.PI);    // back wall (window wall), up to the sill
+const TS=54;   // under the window and on the bedroom-side wall the tile stops at the window sill (Ashley, Dec 21)
+plane(60-SX,TH,marbleMat(60-SX,TH),[(SX+60)/2,TH/2,D-0.05],Math.PI);    // back wall beside the window (faucet-wall end): full height, up to the window head
+plane(W-60,TS,marbleMat(W-60,TS),[(60+W)/2,TS/2,D-0.05],Math.PI);      // back wall under the window, up to the sill
 plane(D-65.5,TS,marbleMat(D-65.5,TS),[W-0.05,TS/2,(65.5+D)/2],-Math.PI/2); // far wall (bedroom side), same height, starts past the door casing
-box(SX+0.5,W,TS,TS+0.6,D-0.6,D,M.cap,false); box(W-0.6,W,TS,TS+0.6,65.5,D,M.cap,false);   // slim edge trim along the top of the tile
+box(108,W,TS,TS+0.6,D-0.6,D,M.cap,false); box(SX+0.5,60,TH,TH+0.6,D-0.6,D,M.cap,false); box(W-0.6,W,TS,TS+0.6,65.5,D,M.cap,false);   // slim edge trim along the top of the tile
 plane(D-SZ,TH,marbleMat(D-SZ,TH),[0.05,TH/2,(SZ+D)/2],Math.PI/2);    // left wall (shower head wall)
 // re-cover the window opening area with the window (tile stops at the sash)
 box(60,108,54,84,D-0.3,D,new THREE.MeshStandardMaterial({color:'#dfe9ee',emissive:'#e8f0f4',emissiveIntensity:0.9}),false);
