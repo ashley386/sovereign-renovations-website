@@ -254,7 +254,7 @@ setLayout(LAYOUT);
     panel(a+0.4,m-0.2,5,H-9); panel(m+0.2,b-0.4,5,H-9);                                              // two doors
     cyl(0.25,4,M.metal,[m-1.6,H-14,Dp+0.9]); cyl(0.25,4,M.metal,[m+1.6,H-14,Dp+0.9]); }
   { const dh=(H-2-5)/3; for(let k=0;k<3;k++){ const y0=5+k*dh; bowen(CL+0.4,CR-0.4,y0+0.3,y0+dh-0.3,Dp-0.6,1.75,false); cyl(0.25,4,M.metal,[(CL+CR)/2,y0+dh/2,Dp+0.9],'x'); } }
-  box(X1-0.5,X2,H-1.5,H,0,Dp+1,M.counter); box(X1-0.5,X2,H,H+4,0,0.75,M.counter);
+  box(X1-0.5,X2,H-1.5,H,0,Dp+1,M.counter); box(X1-0.5,CL,H,H+4,0,0.75,M.counter); box(CR,X2,H,H+4,0,0.75,M.counter);   // 4" backsplash, stopping at the tower
   for(const sx of [(X1+CL)/2,(CR+X2)/2]){ { const sk=new THREE.Mesh(new THREE.CylinderGeometry(1,1,0.1,40),new THREE.MeshStandardMaterial({color:'#efe9df',roughness:0.2})); sk.scale.set(8.5,1,6.8); sk.position.set(sx,H+0.02,11); scene.add(sk); }   // existing oval undermount sink
     const post=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.9,6,20),M.metal); post.position.set(sx,H+3,3); scene.add(post);
     const arc=new THREE.Mesh(new THREE.TorusGeometry(3,0.45,12,24,Math.PI),M.metal); arc.rotation.y=-Math.PI/2; arc.position.set(sx,H+6,6); scene.add(arc);
@@ -288,7 +288,7 @@ setLayout(LAYOUT);
   }
 }
 // countertop tower between the sinks (painted to match the vanity)
-{ const xc=(69.5+82)/2, tw=12.5, td=10, y0=38.5, y1=73; box(xc-tw/2,xc+tw/2,y0,y1,0.8,td,M.cab); box(xc-tw/2-0.5,xc+tw/2+0.5,y1,y1+1.2,0.8,td+0.5,M.cab);
+{ const xc=(69.5+82)/2, tw=12.5, td=10, y0=34.5, y1=73;   /* sits right on the countertop */ box(xc-tw/2,xc+tw/2,y0,y1,0.8,td,M.cab); box(xc-tw/2-0.5,xc+tw/2+0.5,y1,y1+1.2,0.8,td+0.5,M.cab);
   bowen(xc-tw/2+0.3,xc-0.15,y0+0.5,y1-0.5,td,1.6,true); bowen(xc+0.15,xc+tw/2-0.3,y0+0.5,y1-0.5,td,1.6,true);   // Bowen tower doors
   for(const dx of [-1.6,1.6]){ const k=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),M.metal); k.position.set(xc+dx,(y0+y1)/2,td+1.2); scene.add(k); } }
 // ---------- toilet room: existing toilet + grab bar ----------
