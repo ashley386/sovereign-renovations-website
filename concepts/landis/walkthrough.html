@@ -27,6 +27,7 @@ body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
 <div id="cap" aria-live="polite"></div>
 <div id="bar">
 <button id="tour">&#9654; Guided tour</button><button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Knee wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
+<button id="tile">Wall tile: brick</button>
 <button id="lay" aria-pressed="false">Shower: walk-in</button>
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
@@ -72,8 +73,9 @@ function marbleTile(g,w,h){
 // glossy 2.5x8 warm white brick-pattern wall tile (texture covers 40 x 40 in)
 const marbleTexWall=fileTex('tex-wall.jpg');
 
-const largeTexWall=null;   // large-format option dropped (Ashley picked the brick)
-const wallTileMats=[]; let WALL_TILE='brick';
+// option 2: 24x48 warm cream large-format wall tile, matte (texture covers 48 x 48 in)
+const largeTexWall=fileTex('tex-wall-large.jpg');
+const wallTileMats=[]; let WALL_TILE=new URLSearchParams(location.search).get('tile')==='large'?'large':'brick';
 // floor: matte warm greige porcelain, 12x24, 1/3 offset. Canvas = 48" x 48"
 function floorTile(g,w,h){
   const tw=w/2, th=h/4;
@@ -364,7 +366,9 @@ function tourStep(){ if(!tour) return; if(tour.i>=TOUR.length){ stopTour(); retu
 function startTour(){ stopTour(); tour={i:0}; tourBtn.innerHTML='&#9632; Stop tour'; tourBtn.classList.add('on'); tourStep(); }
 function stopTour(){ if(tour){ clearTimeout(tour.t); tour=null; } cap.style.display='none'; tourBtn.innerHTML='&#9654; Guided tour'; tourBtn.classList.remove('on'); }
 tourBtn.addEventListener('click',()=>{ tour?stopTour():startTour(); });
-
+const tileBtn=document.getElementById('tile');
+function syncTile(){ tileBtn.textContent=WALL_TILE==='large'?'Wall tile: large':'Wall tile: brick'; tileBtn.classList.toggle('on',WALL_TILE==='large'); }
+tileBtn.addEventListener('click',()=>{ WALL_TILE=WALL_TILE==='large'?'brick':'large'; wallTileMats.forEach(wallTileMap); syncTile(); }); syncTile();
 const layBtn=document.getElementById('lay');
 function syncLay(){ const b=LAYOUT==='B'; layBtn.textContent=b?'Shower: walk-through':'Shower: walk-in'; layBtn.classList.toggle('on',b); layBtn.setAttribute('aria-pressed',String(b)); }
 layBtn.addEventListener('click',()=>{ setLayout(LAYOUT==='A'?'B':'A'); syncLay(); }); syncLay();
