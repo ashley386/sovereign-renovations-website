@@ -90,8 +90,8 @@ function mosaic(g,w,h){ const n=12, s=w/n; g.fillStyle='#9d968b'; g.fillRect(0,0
 const mosaicTex=canvasTex(512,512,mosaic);
 function quartzTile(g,w,h){ g.fillStyle='#ecebe7'; g.fillRect(0,0,w,h);
   for(let i=0;i<2500;i++){ const q=rnd()<0.5?205:245; g.fillStyle=`rgba(${q},${q},${q-3},0.5)`; g.fillRect(rnd()*w,rnd()*h,1.5,1.5);} }
-// quartz top, cropped from a slab photo
-const quartzTex=fileTex('tex-counter.jpg');
+// existing granite countertop (kept): colors sampled from the scan
+const counterTex=fileTex('tex-counter.jpg');
 
 // ---------- materials ----------
 const M={
@@ -101,7 +101,7 @@ const M={
   floor:new THREE.MeshStandardMaterial({map:floorTex,roughness:0.85}),
   
   cab:new THREE.MeshStandardMaterial({color:'#edeae5',roughness:0.5}),   // painted cabinet color
-  counter:new THREE.MeshStandardMaterial({map:quartzTex,roughness:0.18}),
+  counter:new THREE.MeshStandardMaterial({map:counterTex,roughness:0.28}),
   sink:new THREE.MeshStandardMaterial({color:'#ffffff',roughness:0.2}),
   metal:new THREE.MeshStandardMaterial({color:'#b9b6b0',metalness:0.9,roughness:0.35}),
   frame:new THREE.MeshStandardMaterial({color:'#a9a59d',metalness:0.85,roughness:0.4}),
@@ -110,6 +110,7 @@ const M={
   door:new THREE.MeshStandardMaterial({color:'#f6f5f1',roughness:0.55}),
   lightTrim:new THREE.MeshStandardMaterial({color:'#ffffff',emissive:'#fff6e6',emissiveIntensity:1.4}),
   teak:new THREE.MeshStandardMaterial({color:'#a77b4f',roughness:0.7}),
+  cap:new THREE.MeshStandardMaterial({color:'#e8dfcf',roughness:0.35}),   // knee wall cap and niche sill
   china:new THREE.MeshStandardMaterial({color:'#fbfbf9',roughness:0.12}),
 };
 function marbleMat(uw,uh){ const t=marbleTexWall.clone(); t.needsUpdate=true; t.repeat.set(uw/48,uh/48); return new THREE.MeshStandardMaterial({map:t,roughness:0.55}); }
@@ -148,21 +149,24 @@ function wallZ(x,z1,z2,side,openings=[]){ const xx=side>0?[x-T,x]:[x,x+T]; let c
   if(cur<z2) box(...xx,0,CEIL,cur,z2,M.paint); }
 
 // ---------- shell (inches, from the Polycam scan) ----------
-// Main room: x 0..112 (bedroom-door wall .. far wall), z 0..110.5 (vanity wall .. old tub wall).
+// Main room: x 0..112 (left wall .. far wall), z 0..113 (vanity wall .. old tub wall), measured from the Polycam mesh.
+// Entrance: 30" doorway in the far wall (x=112) at z 32..62, light switch beside it; the left wall is solid.
 // Toilet room in the corner: x 0..34.5, z -43..23, door on its z=23 side.
-const W=112, D=110.5, WC={x2:34.5, z1:-43, z2:23};
+const W=112, D=113, WC={x2:34.5, z1:-43, z2:23};
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+8,D+WC.z1*-1+8),M.floor); floor.rotation.x=-Math.PI/2; floor.position.set(W/2,0,(D+WC.z1)/2); floor.receiveShadow=true;
 floorTex.repeat.set((W+8)/96.2,(D-WC.z1+8)/48.2); scene.add(floor);
 plane(W+10,D-WC.z1+10,M.ceiling,[W/2,CEIL,(D+WC.z1)/2],0,Math.PI/2);
-wallZ(0,WC.z1-4,D+4,+1,[[31.5,64.5,0,80]]);          // left wall with bedroom door
-wallZ(W,-4,D+4,-1);                                   // far wall (shower valve wall)
+wallZ(0,WC.z1-4,D+4,+1);                             // left wall (solid, shower head wall)
+wallZ(W,-4,D+4,-1,[[32,62,0,80]]);                    // far wall with the entrance doorway
 wallX(D,0,W,-1,[[60,108,54,84]]);                     // back wall (old tub wall) with window
 wallX(0,WC.x2+3.5,W,+1);                              // vanity wall
 wallX(WC.z1,0,WC.x2+3.5,+1);                          // toilet room back wall
 box(WC.x2,WC.x2+3.5,0,CEIL,WC.z1,WC.z2+3.5,M.paint);  // toilet room side wall
 box(0,4,0,CEIL,WC.z2,WC.z2+3.5,M.paint); box(32,WC.x2+3.5,0,CEIL,WC.z2,WC.z2+3.5,M.paint); box(4,32,80,CEIL,WC.z2,WC.z2+3.5,M.paint); // toilet room front wall, 28" door
 // casings
-box(0,0.8,0,80,28.5,31.5,M.trim,false); box(0,0.8,0,80,64.5,67.5,M.trim,false); box(0,0.8,80,83.5,28.5,67.5,M.trim,false);
+box(W-0.8,W,0,80,29,32,M.trim,false); box(W-0.8,W,0,80,62,65,M.trim,false); box(W-0.8,W,80,83.5,29,65,M.trim,false);   // entrance casing
+box(W-0.4,W,46,50.5,24.2,27,M.trim,false);   // light switch plate beside the entrance
+{ const hall=new THREE.Mesh(new THREE.PlaneGeometry(40,34),new THREE.MeshStandardMaterial({color:'#9c8468',roughness:0.85})); hall.rotation.x=-Math.PI/2; hall.position.set(W+T+20,0.02,47); scene.add(hall); }   // floor beyond the doorway
 box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(1,35,80,83.5,WC.z2+3.5,WC.z2+4.3,M.trim,false);
 // window: daylight glass, sash, casing
 { const sky=new THREE.MeshStandardMaterial({color:'#dfe9ee',emissive:'#e8f0f4',emissiveIntensity:0.9}); const z=D;
@@ -173,11 +177,11 @@ box(1,4,0,80,WC.z2+3.5,WC.z2+4.3,M.trim,false); box(32,35,0,80,WC.z2+3.5,WC.z2+4
   const k=new THREE.Mesh(new THREE.SphereGeometry(1.1,16,12),M.metal); k.position.set(2,36,-25.5); g.add(k); }
 // baseboards (stop at the shower tile)
 const bb=(x1,x2,z1,z2)=>box(x1,x2,0,5,z1,z2,M.trim,false);
-bb(0,0.6,WC.z1,28.5); bb(W-0.6,W,0,68); bb(WC.x2+3.5,45.5,0,0.6); bb(106.5,W,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
+bb(0,0.6,WC.z1,WC.z2); bb(0,0.6,WC.z2+3.5,66); bb(W-0.6,W,0,29); bb(W-0.6,W,65,66); bb(WC.x2+3.5,45.5,0,0.6); bb(106.5,W,0,0.6); bb(0,WC.x2,WC.z1,WC.z1+0.6); bb(WC.x2-0.6,WC.x2,WC.z1,WC.z2);
 
 // ---------- walk-in zero-entry shower along the old tub wall: x 0..112, z 68..110.5 ----------
 // shower head on the left wall (x=0); knee wall with glass on top beside it; open walk-in toward the far wall
-const SX=0, SZ=68;
+const SX=0, SZ=66;   // old stall and tub fronts both sit about 66" off the vanity wall in the scan
 const sfTex=floorTex.clone(); sfTex.repeat.set((W-SX)/96.2,(D-SZ)/48.2); const sf=new THREE.Mesh(new THREE.PlaneGeometry(W-SX,D-SZ),new THREE.MeshStandardMaterial({map:sfTex,roughness:0.85})); sf.rotation.x=-Math.PI/2; sf.position.set((SX+W)/2,0.06,(SZ+D)/2); sf.receiveShadow=true;
 scene.add(sf);
 box(4,W-4,0.07,0.2,D-4.5,D-2,new THREE.MeshStandardMaterial({color:'#8d8a85',metalness:0.8,roughness:0.4}),false); // linear drain along the back wall
@@ -186,8 +190,8 @@ const KH=42, PZ1=SZ, PZ2=SZ+6;
 // two shower layouts, toggled in the walkthrough: A = walk-in (head on the left wall, knee wall beside it),
 // B = walk-through (knee wall centered on the front with an opening at each end, head on the back wall)
 const layoutA=new THREE.Group(), layoutB=new THREE.Group(); scene.add(layoutA,layoutB);
-function kneeWall(x1,x2){ box(x1,x2,0,KH,PZ1,PZ2,marbleMat(x2-x1,KH)); box(x1-(x1>0?0.5:0),x2+0.5,KH,KH+1.2,PZ1-0.5,PZ2+0.5,M.counter);
-  const nm=new THREE.MeshStandardMaterial({color:'#d6d2cb',roughness:0.4}), m=(x1+x2)/2; box(m-8,m+8,24,36,PZ2-4,PZ2+0.05,nm,false); box(m-8,m+8,23.5,24,PZ2-4,PZ2+0.1,M.counter,false); }
+function kneeWall(x1,x2){ box(x1,x2,0,KH,PZ1,PZ2,marbleMat(x2-x1,KH)); box(x1-(x1>0?0.5:0),x2+0.5,KH,KH+1.2,PZ1-0.5,PZ2+0.5,M.cap);
+  const nm=new THREE.MeshStandardMaterial({color:'#d8ccb6',roughness:0.4}), m=(x1+x2)/2; box(m-8,m+8,15,27,PZ2-4,PZ2+0.05,nm,false); box(m-8,m+8,14.5,15,PZ2-4,PZ2+0.1,M.cap,false); }   // niche sits under the grab bar
 // tile to 84" inside the shower
 const TH=84;
 plane(W-SX,TH,marbleMat(W-SX,TH),[(SX+W)/2,TH/2,D-0.05],Math.PI);    // back wall (window wall)
@@ -239,7 +243,7 @@ function setLayout(L){ LAYOUT=L; layoutA.visible=L==='A'; layoutB.visible=L==='B
 setLayout(LAYOUT);
 
 
-// ---------- existing double vanity (kept) with new top, sinks, faucets, mirrors and lights ----------
+// ---------- existing double vanity and granite top (both kept), new faucets, mirrors and lights ----------
 // layout from the Polycam mesh: 61" vanity at x 45.5..106.5 (about 9" off the toilet-room wall, 5.5" off the far wall),
 // a 24" two-door sink base each side with a false drawer front on top, and a 12.5" three-drawer stack in the middle
 { const X1=45.5, X2=106.5, Dp=22, H=34.5, CL=69.5, CR=82;
@@ -251,7 +255,7 @@ setLayout(LAYOUT);
     cyl(0.25,4,M.metal,[m-1.6,H-14,Dp+0.9]); cyl(0.25,4,M.metal,[m+1.6,H-14,Dp+0.9]); }
   { const dh=(H-2-5)/3; for(let k=0;k<3;k++){ const y0=5+k*dh; bowen(CL+0.4,CR-0.4,y0+0.3,y0+dh-0.3,Dp-0.6,1.75,false); cyl(0.25,4,M.metal,[(CL+CR)/2,y0+dh/2,Dp+0.9],'x'); } }
   box(X1-0.5,X2,H-1.5,H,0,Dp+1,M.counter); box(X1-0.5,X2,H,H+4,0,0.75,M.counter);
-  for(const sx of [(X1+CL)/2,(CR+X2)/2]){ box(sx-8,sx+8,H-0.05,H+0.02,6,16,new THREE.MeshStandardMaterial({color:'#e9e8e4',roughness:0.25}),false);
+  for(const sx of [(X1+CL)/2,(CR+X2)/2]){ { const sk=new THREE.Mesh(new THREE.CylinderGeometry(1,1,0.1,40),new THREE.MeshStandardMaterial({color:'#efe9df',roughness:0.2})); sk.scale.set(8.5,1,6.8); sk.position.set(sx,H+0.02,11); scene.add(sk); }   // existing oval undermount sink
     const post=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.9,6,20),M.metal); post.position.set(sx,H+3,3); scene.add(post);
     const arc=new THREE.Mesh(new THREE.TorusGeometry(3,0.45,12,24,Math.PI),M.metal); arc.rotation.y=-Math.PI/2; arc.position.set(sx,H+6,6); scene.add(arc);
     for(const h of [-4,4]){ const lv=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.3,3,10),M.metal); lv.rotation.x=Math.PI/2; lv.position.set(sx+h,H+1.5,3.5); scene.add(lv); }
@@ -324,7 +328,7 @@ function fitFov(){ const asp=innerWidth/innerHeight; const h=THREE.MathUtils.deg
 fitFov();
 const EYE=62; let yaw=0,pitch=-0.1; const pos=new THREE.Vector3(); let target=null;
 const VIEWS={
-  entry:[[70,EYE,30],[24,32,100]],
+  entry:[[104,EYE,47],[20,34,98]],
   shower:[[96,EYE,52],[8,40,90]],
   inside:[[70,EYE,100],[10,34,72]],
   vanity:[[46,EYE,94],[72,50,0]],
@@ -341,9 +345,9 @@ const TOUR=[
   ['entry','Welcome in. The old tub and shower stall become one zero-entry walk-in shower along the back wall.'],
   ['shower','No curb to step over: the tile floor runs straight in, with a linear drain along the back wall.'],
   ['inside',()=>LAYOUT==='B'?'Walk-through option: the knee wall sits in the middle with glass on top, an open way in at each end, and a grab bar on each side.':'The knee wall sits beside the shower head, with glass only on top, and a grab bar on each side.'],
-  ['vanity','Your vanity stays, with new Bowen doors, fresh paint, a quartz top and a storage tower.'],
+  ['vanity','Your vanity and countertops stay. The vanity gets new Bowen doors, fresh paint and a storage tower.'],
   ['toilet','The toilet room keeps its spot, with a grab bar beside the toilet.'],
-  ['front','Porcelain tile on the floor, large-format tile in the shower, and freshly painted walls.'] ];
+  ['front','Warm porcelain tile on the floor and large-format tile in the shower, chosen to go with your countertops.'] ];
 const tourBtn=document.getElementById('tour'), cap=document.getElementById('cap'); let tour=null;
 function tourStep(){ if(!tour) return; if(tour.i>=TOUR.length){ stopTour(); return; }
   const [v,txt]=TOUR[tour.i++]; go(v); target.slow=true; cap.textContent=typeof txt==='function'?txt():txt; cap.style.display='block'; tour.t=setTimeout(tourStep,6500); }
