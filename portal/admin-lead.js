@@ -42,7 +42,7 @@
     f.walk.value = p.walk || ''; f.scope.value = (p.scope || []).join('\n');
     f.factors.value = (p.factors || []).map(function (x) { return x.t + (x.d ? ': ' + x.d : ''); }).join('\n');
     f.low.value = p.low || ''; f.high.value = p.high || ''; f.deposit.value = p.deposit === undefined || p.deposit === '' ? 1500 : p.deposit;
-    f.note.value = p.note || ''; f.payUrl.value = p.payUrl || '';
+    var nt = p.note || ''; $('le-sched').checked = /^\s*\[schedule\]/i.test(nt); f.note.value = nt.replace(/^\s*\[schedule\]\s*/i, ''); f.payUrl.value = p.payUrl || '';
     if (!f.scope.value) useTemplate(f.type.value, true);
     setImg(p.concept); showStage();
   }
@@ -60,7 +60,7 @@
     return { first: f.first.value, type: f.type.value, spaces: f.type.value === 'Multiple spaces' ? f.spaces.value.trim() : '', stage: stage(), consult: f.consult.value, length: f.length.value, address: f.address.value, who: f.who.value,
       concept: concept, walk: url(f.walk.value), scope: f.scope.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
       factors: f.factors.value.split('\n').map(function (s) { var i = s.indexOf(':'); return i > 0 ? { t: s.slice(0, i).trim(), d: s.slice(i + 1).trim() } : { t: s.trim(), d: '' }; }).filter(function (x) { return x.t; }),
-      low: num(f.low.value), high: num(f.high.value), deposit: f.deposit.value.trim() === '' ? '' : num(f.deposit.value), note: f.note.value, payUrl: url(f.payUrl.value) };
+      low: num(f.low.value), high: num(f.high.value), deposit: f.deposit.value.trim() === '' ? '' : num(f.deposit.value), note: ($('le-sched').checked ? '[schedule] ' : '') + f.note.value, payUrl: url(f.payUrl.value) };
   }
   f.addEventListener('submit', function (e) {
     e.preventDefault(); var b = $('le-save'); b.disabled = true; b.textContent = 'Saving…';
