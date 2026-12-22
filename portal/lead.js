@@ -9,8 +9,13 @@
   var q = new URLSearchParams(location.search), KEY = (q.get('k') || '').replace(/[^a-f0-9]/g, ''), PREVIEW = q.get('preview') === '1', DRAFT = (q.get('d') || '').replace(/[^a-f0-9]/g, '');
   var ROOM = { Kitchen: 'kitchen', Bathroom: 'bathroom', 'Primary bath': 'primary bath', 'Powder room': 'powder room', 'Laundry room': 'laundry room', Mudroom: 'mudroom', 'Feature wall': 'feature wall', 'Fireplace wall': 'fireplace wall' };
   var D = null;
+  // "Preview as client" from the admin lead page (&as=client): shows the concept & ballpark stage with what's in the admin form
+  // right now (passed through this browser's storage, nothing saved), and nothing on the page can be sent.
+  var ASCLIENT = PREVIEW && q.get('as') === 'client', OVERRIDE = null;
+  if (ASCLIENT) { try { OVERRIDE = JSON.parse(localStorage.getItem('sr-lead-preview-' + KEY) || 'null'); } catch (e) { OVERRIDE = null; } }
 
   function api(path, opts) {
+    if (ASCLIENT && opts && opts.method === 'POST') { alert('This is a preview, so nothing was sent. Your client will be able to do this on their page.'); return Promise.reject(new Error('preview')); }
     return fetch('/api/portal/lead-page/' + KEY + (path || '') + (DRAFT ? '?d=' + DRAFT : ''), Object.assign({ headers: Object.assign({ 'Content-Type': 'application/json' }, PREVIEW ? { 'X-Preview': '1' } : {}) }, opts || {}))
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || 'error'), { status: r.status }); return j; }); });
   }
@@ -27,7 +32,23 @@
     document.querySelectorAll('[data-ph]').forEach(function (el) { var n = +el.dataset.ph; el.classList.toggle('done', n < cur); el.classList.toggle('now', n === cur); });
   }
 
+  function asClient(d) {
+    var o = OVERRIDE && OVERRIDE.data;
+    if (o) {
+      ['first', 'type', 'spaces', 'consult', 'length', 'address', 'who', 'walk', 'note'].forEach(function (k) { if (o[k] !== undefined) d[k] = o[k]; });
+      ['scope', 'factors'].forEach(function (k) { if (Array.isArray(o[k])) d[k] = o[k]; });
+      d.low = Number(o.low) || 0; d.high = Number(o.high) || 0;
+      d.deposit = o.deposit === '' || o.deposit === undefined ? 1500 : Number(o.deposit) || 0;
+      if (o.payUrl) d.payUrl = o.payUrl;
+      if (o.concept) d.concept = /^\//.test(o.concept) ? o.concept : '/api/portal/lead-page/' + KEY + '/img/' + encodeURIComponent(o.concept);
+      else if (o.concept === '') d.concept = '';
+    }
+    d.stage = 'ballpark'; d.draft = false; d.paid = false; d.declined = false; d.agreement = null;
+    return d;
+  }
+
   function fill(d) {
+    if (ASCLIENT) d = asClient(d);
     D = d;
     var room = d.type === 'Multiple spaces' ? ((d.spaces || '').toLowerCase() || 'project') : ROOM[d.type] || (d.type ? d.type.toLowerCase() : 'project'), Room = room.charAt(0).toUpperCase() + room.slice(1);
     document.querySelectorAll('.ld-room').forEach(function (s) { s.textContent = room; });
@@ -37,7 +58,8 @@
     document.querySelectorAll('.ld-dep').forEach(function (s) { s.textContent = money(d.deposit); });
     document.title = (d.stage === 'consult' ? 'Your ' + room + ' consultation' : 'Your ' + room + ' concept & ballpark') + ' | Sovereign Renovations';
     stageView(d.stage);
-    if (PREVIEW) { var b = $('ld-banner'); b.hidden = false; b.innerHTML = d.draft ? '<b>Draft for review</b> &middot; the client can&rsquo;t see this yet &middot; edit the ballpark on the lead in the admin portal, then publish it' : 'Your preview &middot; this is what they see &middot; opening it here doesn&rsquo;t count as them viewing it'; }
+    if (ASCLIENT) { var ab = $('ld-banner'); ab.hidden = false; ab.innerHTML = '<b>Preview as client</b> &middot; their concept &amp; ballpark page, with what&rsquo;s in the form now &middot; not published, and nothing here gets sent'; }
+    else if (PREVIEW) { var b = $('ld-banner'); b.hidden = false; b.innerHTML = d.draft ? '<b>Draft for review</b> &middot; the client can&rsquo;t see this yet &middot; edit the ballpark on the lead in the admin portal, then publish it' : 'Your preview &middot; this is what they see &middot; opening it here doesn&rsquo;t count as them viewing it'; }
 
     // Consultation
     if (d.consult) {
