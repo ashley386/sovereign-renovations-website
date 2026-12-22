@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Forgione Primary Bath — 3D Walkthrough</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#141413;font-family:Inter,system-ui,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#top{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;gap:12px;align-items:center;background:linear-gradient(#141413e6,#14141300);color:#f5f3ee;pointer-events:none}
+#top .logo{width:64px;height:64px;flex:none}
+#top .k{font-size:11px;letter-spacing:.18em;color:#C9A961;font-weight:600}
+#top .t{font-size:18px;font-weight:600;margin-top:2px}
+#top .h{font-size:12px;color:#c9c6bf;margin-top:4px}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:linear-gradient(#14141300,#141413e6)}
+button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid #C9A961;background:#1f1e1c;color:#f5f3ee;font-size:14px;font-weight:600}
+button.on{background:#C9A961;color:#141413}
+#walk{position:fixed;right:14px;bottom:120px;display:flex;flex-direction:column;gap:8px}
+#walk button{width:52px;padding:0;font-size:20px}
+#cap{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;max-width:min(560px,86vw);background:rgba(20,20,19,.82);color:#f5f3ee;border-left:3px solid #C9A961;padding:10px 14px;border-radius:8px;font-size:15px;line-height:1.4;display:none}
+@media(max-width:600px){#walk{bottom:176px}#cap{bottom:176px;left:12px;right:80px;transform:none;max-width:none;font-size:14px}#bar button{min-height:40px;padding:0 12px;font-size:13px}#top .h{display:none}}
+body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div id="top"><img src="logo.png" alt="Sovereign Renovations" class="logo"><div><div class="k">SOVEREIGN RENOVATIONS · CONCEPT</div><div class="t">Forgione Primary Bath — 3D walkthrough</div>
+<div class="h">Drag to look around · tap the floor to walk there · or use the arrows</div></div></div>
+<div id="walk"><button id="fw" aria-label="Walk forward">&#8593;</button><button id="bk" aria-label="Walk back">&#8595;</button></div>
+<div id="cap" aria-live="polite"></div>
+<div id="bar">
+<button id="tour">&#9654; Guided tour</button><button data-v="vanity">Vanity</button><button data-v="shower">Shower</button><button data-v="inside">Bench</button><button data-v="toilet">Toilet</button><button data-v="wide">Whole room</button>
+<button id="floorBtn">Floor: tile</button>
+<button id="style" class="on" aria-pressed="true">Styling on</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// ?still=<view> renders one fixed view (used to make the pictures on the concept page)
+const Q=new URLSearchParams(location.search), STILL=Q.get('still');
+if(STILL) document.body.classList.add('still');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:!!STILL});
+renderer.setPixelRatio(STILL?1:Math.min(devicePixelRatio||1,1.5)); renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.NeutralToneMapping; renderer.toneMappingExposure=.97;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#e9e2dc');
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture; scene.environmentIntensity=0.42;
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+
+// ---------- room, in inches, from the Polycam scan ----------
+// x: 0 = bedroom door wall, 100 = far wall by the toilet.  z: 0 = back of the shower, 115 = vanity wall.
+const W=100, D=115, CEIL=96, T=4;
+const SH={x2:62, z2:33};             // shower inside, about 62 x 33 to the curb
+const CURB={z1:33,z2:37,h:3};
+const TILE_H=84;                     // shower tile goes 7 ft high (Ashley, Dec 22)
+
+// ---------- textures ----------
+function canvas(w,h,draw){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d',{willReadFrequently:true}),w,h); return c; }
+function tex(c){ const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; }
+// light 12x24 porcelain with a gray fleck, tight matching grout, 1/3 offset. Canvas = 72" x 36"
+function fleck(base,grout,warm){ return (g,w,h)=>{ const s=w/72, tw=24*s, th=12*s;
+  for(let r=0;r<3;r++) for(let c=-1;c<4;c++){ const x0=c*tw+(r%3)*tw/3, y0=r*th, j=rnd()*7-3.5; g.save(); g.beginPath(); g.rect(x0,y0,tw,th); g.clip();
+    g.fillStyle=`rgb(${base[0]+j},${base[1]+j},${base[2]+j})`; g.fillRect(x0,y0,tw,th);
+    for(let k=0;k<26;k++){ const x=x0+rnd()*tw,y=y0+rnd()*th,q=(1+rnd()*5)*s; const gr=g.createRadialGradient(x,y,0,x,y,q); const d=rnd()<.55; gr.addColorStop(0,d?'rgba(165,160,153,.035)':'rgba(255,255,255,.07)'); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=gr; g.fillRect(x-q,y-q,q*2,q*2); }
+    for(let k=0;k<900;k++){ const v=rnd(), a=.12+rnd()*.4, z=(.035+Math.pow(rnd(),5)*.13)*s; g.fillStyle=v<.7?`rgba(${warm?150:142},${warm?144:142},${warm?136:141},${a})`:v<.85?`rgba(104,102,100,${a})`:`rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x0+rnd()*tw,y0+rnd()*th,z,z*(.4+rnd()*.6),rnd()*3,0,7); g.fill(); }
+    g.restore(); }
+  g.fillStyle=grout; for(let r=0;r<3;r++){ g.fillRect(0,r*th-1,w,2.2); for(let c=-1;c<4;c++) g.fillRect(c*tw+(r%3)*tw/3-1,r*th,2.2,th); } g.fillRect(0,h-1,w,1); }; }
+const wallTex=tex(canvas(1728,864,fleck([229,225,219],'#c3bdb5',true)));
+const floorTile=tex(canvas(1728,864,fleck([197,189,178],'#a59d91',true)));
+// light oak plank, 7" x 48". Canvas = 96" x 42"
+const floorPlank=tex(canvas(1536,672,(g,w,h)=>{ const s=16; for(let r=0;r<6;r++){ const off=[0,19,37,8,28,43][r]*s; for(let c=-1;c<3;c++){ const x0=c*48*s+off,y0=r*7*s,j=rnd()*16-8; g.save(); g.beginPath(); g.rect(x0,y0,48*s,7*s); g.clip(); g.fillStyle=`rgb(${212+j},${193+j},${168+j})`; g.fillRect(x0,y0,48*s,7*s);
+  for(let k=0;k<90;k++){ const y=y0+rnd()*7*s, a=rnd()*6; g.strokeStyle=`rgba(${rnd()<.6?'150,122,92':'240,226,206'},${.05+rnd()*.13})`; g.lineWidth=.6+rnd()*2; g.beginPath(); for(let x=0;x<=48*s;x+=32) g.lineTo(x0+x,y+Math.sin(x/170+a)*3+Math.sin(x/61+a)*1.2); g.stroke(); }
+  g.restore(); g.fillStyle='rgba(110,88,64,.55)'; g.fillRect(x0,y0,1.6,7*s); } g.fillRect(0,r*7*s,w,1.6); } }));
+const mosaicTex=tex(canvas(768,768,(g,w,h)=>{ const n=12,s=w/n; g.fillStyle='#c4beb4'; g.fillRect(0,0,w,h); for(let r=0;r<n;r++) for(let c=0;c<n;c++){ const v=rnd()*14|0; g.fillStyle=`rgb(${218+v},${213+v},${205+v})`; g.fillRect(c*s+2,r*s+2,s-4,s-4); for(let k=0;k<14;k++){ g.fillStyle=`rgba(130,127,123,${.1+rnd()*.3})`; g.fillRect(c*s+3+rnd()*(s-7),r*s+3+rnd()*(s-7),1+rnd()*2,1+rnd()*2); } } }));
+
+// ---------- materials ----------
+const std=o=>new THREE.MeshStandardMaterial(o);
+const M={
+  paint:std({color:'#dbc7bd',roughness:.92}),     // Sherwin-Williams Abalone Shell, SW 6050
+  ceiling:std({color:'#f6f3ee',roughness:.95}),
+  trim:std({color:'#f5f2ec',roughness:.5}),
+  floor:std({map:floorTile,roughness:.55}),
+  white:std({color:'#f4f1ea',roughness:.42}),      // vanity finish
+  top:std({color:'#f7f5f1',roughness:.16}),
+  china:std({color:'#fbfbf9',roughness:.1}),
+  metal:std({color:'#dedad3',metalness:.85,roughness:.32,envMapIntensity:3.2}),      // brushed nickel
+  bronze:std({color:'#8d7556',metalness:.7,roughness:.45,envMapIntensity:1.6}),    // the vanity's own pulls
+  glass:new THREE.MeshPhysicalMaterial({color:'#eef6f5',roughness:.02,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}),
+  edge:std({color:'#bcd4d0',transparent:true,opacity:.6}),
+  solid:std({color:'#ece8e1',roughness:.3}),       // curb, niche shelf and bench top
+  led:std({color:'#fff',emissive:'#fff6e8',emissiveIntensity:1.5}),
+};
+const tileMat=(w,h,ox=0)=>{ const t=wallTex.clone(); t.needsUpdate=true; t.repeat.set(w/72,h/36); t.offset.x=ox/72; return std({map:t,roughness:.3}); };
+
+// ---------- helpers ----------
+let TARGET=scene;
+function put(m,x=0,y=0,z=0,rx=0,ry=0,rz=0){ m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=m.receiveShadow=true; TARGET.add(m); return m; }
+const mesh=(g,m)=>new THREE.Mesh(g,m);
+function box(x1,x2,y1,y2,z1,z2,mat,shadow=true){ const m=put(mesh(new THREE.BoxGeometry(x2-x1,y2-y1,z2-z1),mat),(x1+x2)/2,(y1+y2)/2,(z1+z2)/2); m.castShadow=shadow; return m; }
+function rod(a,b,r0,r1,mat=M.metal,n=24){ const A=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(A),L=d.length(); const m=mesh(new THREE.CylinderGeometry(r1,r0,L,n),mat); m.position.copy(A).addScaledVector(d,.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); m.castShadow=true; TARGET.add(m); return m; }
+const ball=(p,r,mat=M.metal)=>put(mesh(new THREE.SphereGeometry(r,20,14),mat),...p);
+const lathe=(pts,mat,n=36)=>mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(...p)),n),mat);
+const tube=(pts,r,mat=M.metal,n=40)=>put(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),n,r,14),mat));
+// A carved face: draw() paints a gray height map (mid gray = flat), which becomes real relief. curve(x) bends it front to back.
+function carved(w,h,ppi,step,depth,draw,{curve=()=>0,mat=M.white,cut=null}={}){
+  const cw=Math.round(w*ppi), ch=Math.round(h*ppi);
+  const c=canvas(cw,ch,(g)=>{ g.fillStyle='#808080'; g.fillRect(0,0,cw,ch); g.scale(ppi,ppi); draw(g); });
+  const px=c.getContext('2d').getImageData(0,0,cw,ch).data, H=(x,y)=>px[(Math.max(0,Math.min(ch-1,y|0))*cw+Math.max(0,Math.min(cw-1,x|0)))*4]/127.5-1;
+  // soft shading in the creases, so the carving reads from across the room
+  const bl=canvas(cw,ch,g=>{ g.filter=`blur(${ppi*.45}px)`; g.drawImage(c,0,0); }).getContext('2d').getImageData(0,0,cw,ch).data;
+  const shade=canvas(cw,ch,g=>{ const im=g.createImageData(cw,ch); for(let i=0;i<px.length;i+=4){ const d=Math.max(-70,Math.min(14,(px[i]-bl[i])*1.1)); im.data[i]=241+d; im.data[i+1]=241+d*1.03; im.data[i+2]=241+d*1.12; im.data[i+3]=255; } g.putImageData(im,0,0); if(cut){ g.scale(ppi,ppi); g.globalCompositeOperation='destination-out'; cut(g); } });
+  const nx=Math.round(w/step), ny=Math.round(h/step), g=new THREE.PlaneGeometry(w,h,nx,ny), p=g.attributes.position;
+  for(let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i); p.setZ(i,curve(x)+depth*H((x+w/2)*ppi,(h/2-y)*ppi)); }
+  g.computeVertexNormals(); const m=mat.clone(); m.map=tex(shade); if(cut){ m.alphaTest=.5; m.side=THREE.DoubleSide; }
+  return mesh(g,m); }
+// drawing helpers for carved faces
+const G=v=>{ const q=Math.round(128+v*127); return `rgb(${q},${q},${q})`; };
+function rr(g,x,y,w,h,r,arch=0){ g.beginPath(); g.moveTo(x+r,y+h); g.lineTo(x+w-r,y+h); g.quadraticCurveTo(x+w,y+h,x+w,y+h-r); 
+  if(arch){ g.lineTo(x+w,y+arch); g.bezierCurveTo(x+w*.86,y+arch,x+w*.84,y,x+w/2,y); g.bezierCurveTo(x+w*.16,y,x+w*.14,y+arch,x,y+arch); }
+  else { g.lineTo(x+w,y+r); g.quadraticCurveTo(x+w,y,x+w-r,y); g.lineTo(x+r,y); g.quadraticCurveTo(x,y,x,y+r); }
+  g.lineTo(x,y+h-r); g.quadraticCurveTo(x,y+h,x+r,y+h); g.closePath(); }
+function leaf(g,x,y,len,wid,a,v=.8){ g.save(); g.translate(x,y); g.rotate(a); const gr=g.createLinearGradient(0,-wid/2,0,wid/2); gr.addColorStop(0,G(v*.35)); gr.addColorStop(.45,G(v)); gr.addColorStop(.52,G(v*.55)); gr.addColorStop(.6,G(v)); gr.addColorStop(1,G(v*.35)); g.fillStyle=gr; g.beginPath(); g.moveTo(0,0); g.bezierCurveTo(len*.3,-wid*.75,len*.75,-wid*.55,len,0); g.bezierCurveTo(len*.75,wid*.45,len*.3,wid*.6,0,0); g.fill(); g.restore(); }
+function vine(g,x0,x1,yc,amp,size){ const n=Math.max(2,Math.round(Math.abs(x1-x0)/(size*1.15))), dx=(x1-x0)/n, dir=Math.sign(x1-x0);
+  g.lineCap='round'; for(const [lw,v] of [[size*.2,.4],[size*.1,.75]]){ g.strokeStyle=G(v); g.lineWidth=lw; g.beginPath(); for(let i=0;i<=60;i++){ const t=i/60; g.lineTo(x0+(x1-x0)*t,yc+Math.sin(t*n*Math.PI)*amp); } g.stroke(); }
+  for(let i=0;i<n;i++){ const s=i%2?1:-1, x=x0+dx*(i+.5), y=yc-s*amp*-1; for(let k=0;k<4;k++) leaf(g,x+dir*(k-1.5)*size*.18,y,size*(.8-.1*k),size*.3,(dir>0?0:Math.PI)+dir*(-s)*(.5+k*.42),.85); } }
+
+// ---------- shell ----------
+const floor=mesh(new THREE.PlaneGeometry(W,D),M.floor); floor.rotation.x=-Math.PI/2; floor.position.set(W/2,0,D/2); floor.receiveShadow=true; scene.add(floor);
+floorTile.repeat.set(W/72,D/36); floorPlank.repeat.set(W/96,D/42);
+box(-T,W+T,CEIL,CEIL+1,-T,D+T,M.ceiling,false);
+box(-T,0,0,CEIL,-T,D+T,M.paint); box(W,W+T,0,CEIL,-T,D+T,M.paint); box(-T,W+T,0,CEIL,-T,0,M.paint); box(-T,W+T,0,CEIL,D,D+T,M.paint);
+box(SH.x2,67,0,CEIL,0,CURB.z2,M.paint); box(67,W,0,CEIL,33,CURB.z2,M.paint);     // linen closet beside the shower
+// existing two-panel doors, kept
+function door(w,h){ return carved(w,h,8,.35,.35,g=>{ g.filter='blur(1.2px)'; for(const [y,hh,a] of [[5,38,5],[48,25,0]]){ rr(g,4.5,y,w-9,hh,.4,a); g.fillStyle=G(-.9); g.fill(); rr(g,6,y+1.5,w-12,hh-3,.4,a*.9); g.fillStyle=G(.1); g.fill(); } },{mat:M.trim}); }
+function doorSet(cx,cz,ry,w,knob){ const g=new THREE.Group(); g.position.set(cx,0,cz); g.rotation.y=ry; scene.add(g); TARGET=g; const h=80;
+  put(door(w,h),0,h/2+.3,.35); for(const s of [-1,1]) box(s>0?w/2:-w/2-3,s>0?w/2+3:-w/2,0,h+.5,0,.9,M.trim,false); box(-w/2-3,w/2+3,h+.5,h+3.6,0,.9,M.trim,false);
+  const kx=knob*(w/2-2.6); rod([kx,36,.3],[kx,36,.9],1.2,1.2); rod([kx,36,.9],[kx,36,2],.45,.45); ball([kx,36,2.6],1.05); TARGET=scene; }
+doorSet(0,62,Math.PI/2,28,-1); doorSet(W,63,-Math.PI/2,27,-1); doorSet(83.5,CURB.z2,0,28,-1);
+// baseboards
+const bbM=M.trim; function bbx(x1,x2,z,s){ box(x1,x2,0,4.6,s>0?z:z-.6,s>0?z+.6:z,bbM,false); box(x1,x2,4.6,5.2,s>0?z:z-.35,s>0?z+.35:z,bbM,false); }
+function bbz(z1,z2,x,s){ box(s>0?x:x-.6,s>0?x+.6:x,0,4.6,z1,z2,bbM,false); box(s>0?x:x-.35,s>0?x+.35:x,4.6,5.2,z1,z2,bbM,false); }
+bbz(CURB.z2+.2,45,0,1); bbz(79,92,0,1); bbz(CURB.z2,46.3,W,-1); bbz(79.7,D,W,-1); bbx(62.5,W,D,-1); bbx(62,66.3,CURB.z2,1); bbx(0,.5,D,-1);
+
+// ---------- shower ----------
+{ const y0=0, t=.4;
+  box(0,SH.x2,0,TILE_H,0,t,tileMat(SH.x2,TILE_H)); 
+  box(0,t,0,TILE_H,0,CURB.z2,tileMat(CURB.z2,TILE_H,9)); box(SH.x2-t,SH.x2,0,TILE_H,0,CURB.z2,tileMat(CURB.z2,TILE_H,31));
+  // slim metal edge where the tile stops at 7 ft and at the front
+  box(0,SH.x2,TILE_H,TILE_H+.2,0,t+.05,M.metal,false); for(const x of [0,SH.x2-t-.05]){ box(x,x+t+.05,TILE_H,TILE_H+.2,0,CURB.z2,M.metal,false); box(x,x+t+.05,0,TILE_H+.2,CURB.z2,CURB.z2+.2,M.metal,false); }
+  const sf=mesh(new THREE.PlaneGeometry(SH.x2,SH.z2),std({map:mosaicTex,roughness:.6})); mosaicTex.repeat.set(SH.x2/24,SH.z2/24); sf.rotation.x=-Math.PI/2; sf.position.set(SH.x2/2,.4,SH.z2/2); sf.receiveShadow=true; scene.add(sf);
+  put(mesh(new THREE.CylinderGeometry(2.1,2.1,.15,32),M.metal),28,.45,17);
+  box(0,SH.x2,0,CURB.h-.7,CURB.z1+.2,CURB.z2-.2,tileMat(SH.x2,CURB.h)); box(0,SH.x2,CURB.h-.7,CURB.h,CURB.z1,CURB.z2,M.solid);
+  // niche, framed, on the back wall
+  { const a=24,b=38,c=46,d=62; box(a,b,c,d,t,t+.02,std({color:'#bdb7ae',roughness:.6}),false); box(a+.6,b-.6,c+.9,d-1.6,t+.02,t+.05,std({color:'#d8d3cb',roughness:.4}),false);
+    for(const e of [[a-.5,b+.5,c-.5,c+.3],[a-.5,b+.5,d-.3,d+.5],[a-.5,a+.3,c,d],[b-.3,b+.5,c,d]]) box(...e,t,t+.7,M.solid,false); box(a,b,53.6,54.2,t,t+.6,M.solid,false); }
+  // small corner bench at the end away from the shower head
+  { const r=17, s=new THREE.Shape(); s.moveTo(0,0); s.lineTo(-r,0); s.quadraticCurveTo(-r*.62,-r*.62,0,-r); s.closePath();
+    const top=mesh(new THREE.ExtrudeGeometry(s,{depth:1.2,bevelEnabled:true,bevelSize:.2,bevelThickness:.2,bevelSegments:3,curveSegments:24}),M.solid); put(top,SH.x2-t,17,t,-Math.PI/2);
+    const s2=new THREE.Shape(); const q=r-1; s2.moveTo(0,0); s2.lineTo(-q,0); s2.quadraticCurveTo(-q*.62,-q*.62,0,-q); s2.closePath();
+    const bm=wallTex.clone(); bm.needsUpdate=true; bm.repeat.set(1/72,1/36); bm.offset.y=.5; put(mesh(new THREE.ExtrudeGeometry(s2,{depth:17,bevelEnabled:false,curveSegments:24}),std({map:bm,roughness:.3})),SH.x2-t,0,t,-Math.PI/2); }
+  // valve and shower head stay on the bedroom-door wall
+  const z=17; rod([t,42,z],[t+.5,42,z],3.4,3.2); rod([t+.5,42,z],[t+1.8,42,z],1.1,.9); rod([t+1.6,42,z],[t+2,38.4,z],.35,.5);
+  rod([t,79,z],[t+.4,79,z],1.4,1.4); tube([[t+.3,79,z],[4,79.4,z],[7,78.4,z],[8.6,76.6,z]],.42); rod([8.4,76.9,z],[9,75.8,z],.8,1.4); rod([9,75.8,z],[9.7,74.4,z],1.4,2.9); rod([9.7,74.4,z],[9.8,74.15,z],2.9,2.9);
+}
+// frameless-look hinged door on the shower head side, fixed panel on the bench side
+{ const z=35, y0=CURB.h+.3, y1=75, dx=29.2; box(.6,dx,y0,y1,z-.18,z+.18,M.glass,false); box(dx+.25,SH.x2-.5,y0,y1,z-.18,z+.18,M.glass,false);
+  for(const x of [dx,dx+.25]) box(x-.06,x+.06,y0,y1,z-.2,z+.2,M.edge,false); box(.6,SH.x2-.5,y1-.12,y1,z-.2,z+.2,M.edge,false);
+  box(dx+.25,SH.x2-.4,CURB.h,CURB.h+.7,z-.4,z+.4,M.metal,false); box(SH.x2-.9,SH.x2-.4,CURB.h,y1,z-.4,z+.4,M.metal,false);
+  for(const y of [14,64]) box(.4,3,y-1.6,y+1.6,z-.5,z+.5,M.metal);                                      // hinges
+  for(const s of [-1,1]){ tube([[dx-3,35,z+s*.2],[dx-3,35,z+s*1.7],[dx-3,36,z+s*2],[dx-3,42,z+s*2],[dx-3,43,z+s*1.7],[dx-3,43,z+s*.2]],.35); } }
+// decorative grab bar: a,b = bar ends, n = direction out from the wall
+function grab(a,b,n){ const N=new THREE.Vector3(...n),A=new THREE.Vector3(...a),B=new THREE.Vector3(...b); rod(a,b,.62,.62); for(const P of [A,B]){ const w=P.clone().addScaledVector(N,-2.3), p=k=>w.clone().addScaledVector(N,k).toArray(); rod(p(0),p(.3),1.5,1.5); rod(p(.3),p(.75),1.4,.95); rod(p(.75),p(2.3),.75,.6); ball(P.toArray(),.8); } }
+grab([14,35,2.7],[38,35,2.7],[0,0,1]); grab([W-2.3,33,78],[W-2.3,33,106],[-1,0,0]); grab([SH.x2-2.7,30,28],[SH.x2-2.7,50,28],[-1,0,0]);
+
+// ---------- vanity: the 60 x 22 x 36 carved white double vanity Kathy picked ----------
+{ const V=new THREE.Group(); V.position.set(31,0,D); V.rotation.y=Math.PI; scene.add(V); TARGET=V;
+  const F=x=>{ const a=Math.abs(x); return 19.2+(a>6?1.9*Math.pow(Math.cos(Math.max(-1,Math.min(1,(a-18)/12))*Math.PI/2),2):.25*(1-(a/6)**2)*-1); };
+  const outline=(hw,off)=>{ const s=new THREE.Shape(); s.moveTo(-hw,0); for(let i=0;i<=80;i++){ const x=-hw+2*hw*i/80; s.lineTo(x,-(F(x*29.2/hw)+off)); } s.lineTo(hw,0); s.closePath(); return s; };
+  const slab=(hw,off,y,h,mat,b=0)=>put(mesh(new THREE.ExtrudeGeometry(outline(hw,off),{depth:h,bevelEnabled:b>0,bevelSize:b,bevelThickness:b,bevelSegments:4,curveSegments:4}),mat),0,y,0,-Math.PI/2);
+  slab(28.9,-.6,5.5,28.6,M.white);                       // case
+  slab(29.8,1.35,34.95,.75,M.top,.3);                    // stone top
+  slab(29.4,.7,33.9,.5,M.white,.25); slab(29.1,.45,28.6,.35,M.white,.2);   // moldings above and below the carved band
+  // carved band under the top
+  put(carved(58,5,16,.14,.42,g=>{ g.filter='blur(.9px)'; for(const s of [-1,1]){ vine(g,29+s*2.6,29+s*13.5,2.5,.75,2.7); vine(g,29+s*27.6,29+s*15.8,2.5,.75,2.7); leaf(g,29+s*14.6,4.2,3.3,2,-Math.PI/2,.95); } for(let k=-3;k<=3;k++) leaf(g,29,4.4,3.6,.95,-Math.PI/2+k*.33,.95); },{curve:F}),0,31.4,0);
+  // doors and drawers, all in one carved face
+  const fw=58, fh=22.6; put(carved(fw,fh,16,.16,.4,g=>{ g.filter='blur(.8px)'; const X=x=>x+fw/2;
+      const gap=(x,y,w,h)=>{ rr(g,x-.12,y-.12,w+.24,h+.24,.2); g.fillStyle=G(-1); g.fill(); rr(g,x+.08,y+.08,w-.16,h-.16,.25); g.fillStyle=G(.25); g.fill(); };
+      for(const x of [-28.2,-17.1,6.3,17.4]){ const w=10.8, x0=X(x), y=.5, h=21.5; gap(x0,y,w,h);
+        rr(g,x0+1.7,y+1.8,w-3.4,h-3.6,.2,3.2); g.fillStyle=G(.75); g.fill(); rr(g,x0+2.05,y+2.2,w-4.1,h-4.4,.2,3); g.fillStyle=G(-.55); g.fill(); rr(g,x0+2.75,y+3,w-5.5,h-6,.2,2.6); g.fillStyle=G(.35); g.fill();
+        for(const s of [-1,1]) leaf(g,x0+w/2+s*3.6,y+2.7,1.9,.9,s>0?-2.6:-.55,.8); }
+      for(let k=0;k<4;k++){ const y=.5+k*5.42; gap(X(-5.7),y,11.4,5.2); rr(g,X(-5),y+.7,10,3.8,.2); g.fillStyle=G(.02); g.fill(); rr(g,X(-4.6),y+1.1,9.2,3,.2); g.fillStyle=G(.3); g.fill(); } },{curve:F}),0,17.2,0);
+  // scalloped, carved skirt between the feet
+  put(carved(58,5.2,16,.16,.4,g=>{ g.filter='blur(.9px)'; for(let k=-4;k<=4;k++) leaf(g,29,3.9,3.3,.9,-Math.PI/2+k*.36,.95); for(const s of [-1,1]){ vine(g,29+s*3,29+s*10,2,.5,2.1); for(let k=-2;k<=2;k++) leaf(g,29+s*17.5,2.9,2.2,.7,-Math.PI/2+k*.4,.8); } },
+    {curve:F,cut:g=>{ g.beginPath(); g.moveTo(0,5.3); g.lineTo(0,3.6); for(const [a,b,c,d,e,f] of [[2,3.2,4,1.5,7.5,2],[10,2.3,10,3.1,11.5,3.2],[13,3.3,14.5,2,17,2.2],[21,2.4,22,4.6,29,4.9],[36,4.6,37,2.4,41,2.2],[43.5,2,45,3.3,46.5,3.2],[48,3.1,48,2.3,50.5,2],[54,1.5,56,3.2,58,3.6]]) g.bezierCurveTo(a,b,c,d,e,f); g.lineTo(58,5.3); g.closePath(); g.fill(); }}),0,3.4,0);
+  // fluted corner posts and feet
+  for(const s of [-1,1]){ box(s>0?28.2:-29.6,s>0?29.6:-28.2,5.5,33.8,17.6,19.5,M.white); for(const dx of [-.4,0,.4]) rod([s*28.9+dx,8,19.55],[s*28.9+dx,30,19.55],.14,.14,M.white,8);
+    for(const z of [18.3,2.2]){ const f=lathe([[0,0],[1.5,0],[1.75,.5],[1.5,1.2],[1,2],[1.05,3],[1.7,4.6],[1.9,5.8],[1.2,6.2],[0,6.2]],M.white); put(f,s*28.2,0,z); }
+    const pn=carved(16.4,25,12,.25,.35,g=>{ g.filter='blur(.8px)'; rr(g,2,2,12.4,21,.2); g.fillStyle=G(-.7); g.fill(); rr(g,3.1,3.1,10.2,18.8,.2); g.fillStyle=G(.3); g.fill(); }); put(pn,s*29.05,18.5,9,0,s*Math.PI/2); }
+  // the vanity's own antique pulls and knobs
+  for(const c of [-17.25,17.25]) for(const s of [-1,1]){ const x=c+s*1.15,z=F(x)+.35; tube([[x,14.6,z+.1],[x,15.4,z+.75],[x,17.4,z+.95],[x,19.4,z+.75],[x,20.2,z+.1]],.2,M.bronze); for(const y of [14.3,20.5]){ const e=ball([x,y,z+.1],.55,M.bronze); e.scale.set(.75,1.3,.4); } ball([x,17.4,z+.95],.38,M.bronze); }
+  for(let k=0;k<4;k++){ const y=28.5-3.1-k*5.42; rod([0,y,F(0)],[0,y,F(0)+.8],.2,.2,M.bronze); ball([0,y,F(0)+1.05],.55,M.bronze); }
+  // sinks, faucets, backsplash
+  box(-30,30,36,40,0,.8,M.top);
+  for(const sx of [-15,15]){ const b=mesh(new THREE.CircleGeometry(1,48),std({color:'#e4e1db',roughness:.15})); put(b,sx,36.06,11.3,-Math.PI/2).scale.set(8.2,6.2,1); b.castShadow=false;
+    const inn=mesh(new THREE.CircleGeometry(1,48),std({map:tex(canvas(256,256,(g,w)=>{ const q=g.createRadialGradient(128,150,8,128,128,128); q.addColorStop(0,'#e9e6e0'); q.addColorStop(.6,'#dedad3'); q.addColorStop(.86,'#cfcac2'); q.addColorStop(1,'#f4f2ee'); g.fillStyle=q; g.fillRect(0,0,w,w); })),roughness:.12})); put(inn,sx,36.08,11.6,-Math.PI/2).scale.set(7.9,5.9,1); inn.castShadow=false;
+    const rim=mesh(new THREE.TorusGeometry(1,.022,10,60),M.china); put(rim,sx,36.06,11.3,Math.PI/2).scale.set(8.2,6.2,2);
+    put(mesh(new THREE.CylinderGeometry(.8,.8,.1,24),M.metal),sx,36.12,11);
+    const z=3.3; put(lathe([[0,0],[1.25,0],[1.25,.3],[.85,.8],[.7,2],[.62,4]],M.metal),sx,36,z); tube([[sx,39.8,z],[sx,42.3,z+.2],[sx,43.8,z+2],[sx,43.3,z+4.4],[sx,41.6,z+5.4]],.55); rod([sx,41.7,z+5.35],[sx,41.1,z+5.5],.65,.7);
+    for(const s of [-1,1]){ const x=sx+s*4; put(lathe([[0,0],[1.15,0],[1.15,.3],[.8,.8],[.6,1.8],[.75,2.4],[0,2.7]],M.metal),x,36,z); tube([[x,38.4,z],[x+s*1.2,38.9,z+.1],[x+s*2.6,39.1,z+.1],[x+s*3.4,39.6,z+.1]],.26); } }
+  // mirrors (24 x 36) in the distressed white frame Kathy picked, one over each sink
+  const ft=new THREE.TextureLoader().load('mirror-frame.webp',()=>{ window.__frame=true; }); ft.colorSpace=THREE.SRGBColorSpace; ft.anisotropy=8;
+  for(const sx of [-15,15]){ const mw=24, mh=24*1005/665, yc=43+mh/2;
+    const fr=mesh(new THREE.PlaneGeometry(mw,mh),std({map:ft,alphaTest:.5,roughness:.75,side:THREE.DoubleSide,color:new THREE.Color(1.22,1.2,1.17)})); put(fr,sx,yc,1.5);
+    for(const d of [.5,.8,1.1,1.35]) put(mesh(new THREE.PlaneGeometry(mw,mh),std({map:ft,alphaTest:.5,roughness:.8,color:'#d9d3ca'})),sx,yc,d);
+    const u=v=>-mw/2+v/665*mw, y=v=>mh/2-v/1005*mh, r=new Reflector(new THREE.PlaneGeometry(u(604)-u(63),y(188)-y(937)),{textureWidth:STILL?1400:900,textureHeight:STILL?1900:1200,color:new THREE.Color().setRGB(.49,.49,.49),multisample:4});
+    r.position.set(sx+(u(604)+u(63))/2,yc+(y(188)+y(937))/2,.9); TARGET.add(r);
+    // two-light fixture with bell glass shades above each mirror
+    const Y=87.5, Z=5; put(lathe([[0,0],[2.6,0],[2.4,.5],[1.2,.9],[0,1.1]],M.metal),sx,Y,0,Math.PI/2); rod([sx,Y,.8],[sx,Y,Z-1.6],.42,.42); ball([sx,Y,Z-1.6],.8);
+    const sg=new THREE.MeshPhysicalMaterial({color:'#fffaf2',roughness:.5,transparent:true,opacity:.82,side:THREE.DoubleSide,emissive:'#ffe9cc',emissiveIntensity:.42});
+    for(const s of [-1,1]){ tube([[sx,Y,Z-1.6],[sx+s*2.4,Y-1.3,Z-.8],[sx+s*5,Y-.4,Z],[sx+s*6,Y+.7,Z],[sx+s*6.2,Y-.6,Z]],.3); put(lathe([[0,1],[.7,.9],[1.1,0],[.9,-.4]],M.metal),sx+s*6.2,Y-1.3,Z);
+      const sh=put(lathe([[.95,0],[1.2,-.6],[1.5,-2],[2,-3.4],[2.9,-4.6],[3.3,-5]],sg),sx+s*6.2,Y-1.5,Z); sh.castShadow=false; } }
+  TARGET=scene; }
+
+// ---------- comfort height toilet ----------
+{ const g=new THREE.Group(); g.position.set(83,0,D); g.rotation.y=Math.PI; scene.add(g); TARGET=g; const c=M.china;
+  const rb=(w,h,d,r)=>{ const s=new THREE.Shape(); const x=w/2-r,z=d/2-r; s.absarc(x,z,r,0,Math.PI/2); s.absarc(-x,z,r,Math.PI/2,Math.PI); s.absarc(-x,-z,r,Math.PI,Math.PI*1.5); s.absarc(x,-z,r,Math.PI*1.5,Math.PI*2); return new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSize:.25,bevelThickness:.25,bevelSegments:3,curveSegments:10}); };
+  put(mesh(rb(17,14,7,1.6),c),0,16.5,4.6,-Math.PI/2); put(mesh(rb(18,1,8,1.8),c),0,31,4.7,-Math.PI/2);
+  const oval=(rx,rz,h,b)=>{ const s=new THREE.Shape(); s.absellipse(0,0,rx,rz,0,Math.PI*2); return new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:4,curveSegments:40}); };
+  put(mesh(oval(7,9.2,1,.3),c),0,16.2,18.2,-Math.PI/2); put(mesh(oval(6.9,9,.6,.3),c),0,17.7,18,-Math.PI/2);
+  const bowl=lathe([[0,0],[4.6,0],[4.7,1],[4,3],[3.9,6],[5,10],[6.8,14],[7,16.2],[0,16.2]],c); put(bowl,0,0,17.5).scale.set(1,1,1.3); box(-4.4,4.4,0,16,4,14,c); rod([-6,28.5,8.2],[-6,28.5,9],.5,.5); rod([-6.2,28.5,9],[-3.6,28.1,9.2],.28,.35); TARGET=scene;
+  // paper holder under the grab bar
+  rod([W,25,84],[W-2.8,25,84],.4,.4); rod([W-2.8,25,84],[W-2.8,25,90],.35,.35); rod([W-2.8,25,84.6],[W-2.8,25,89.2],2,2,std({color:'#fdfcf9',roughness:1})); }
+
+// ---------- styling ----------
+const styled=new THREE.Group(); scene.add(styled); TARGET=styled;
+{ const cl=(c)=>std({color:c,roughness:.97});
+  { const m=mesh(new THREE.BoxGeometry(36,.6,21),cl('#efe6df')); put(m,31,.3,81); box(14,48,.6,.65,71.6,72.1,cl('#d9b8ae'),false); box(14,48,.6,.65,89.8,90.3,cl('#d9b8ae'),false); }
+  // peonies between the sinks
+  const v=(x,y,z)=>[31+x,36+y,D-z]; put(lathe([[0,0],[1.6,0],[2.3,1.4],[2.2,3.2],[1.3,4.8],[1.6,5.6]],std({color:'#fbf8f3',roughness:.25})),...v(0,0,8));
+  const pk=['#e8b9b4','#f1d3cc','#d99f9c','#f6e6df']; for(let i=0;i<9;i++){ const a=i*2.4, r=i?1.2+(i%3)*.95:0, x=Math.cos(a)*r, z=Math.sin(a)*r, y=9.6-(r*.8); rod(v(0,5,8),v(x,y,8+z),.09,.07,std({color:'#71835f',roughness:.8}),6);
+    for(let k=0;k<16;k++){ const t=k/16*6.28*2.6, q=.25+k*.045; const p=mesh(new THREE.SphereGeometry(.62,8,6),std({color:pk[(i+k%2)%4],roughness:.9})); const c0=v(x+Math.cos(t)*q,y+.5-k*.035,8+z+Math.sin(t)*q); put(p,...c0,rnd()*3,rnd()*3,0).scale.set(1,.75,.45); } }
+  for(let i=0;i<8;i++){ const a=i*.8, L=mesh(new THREE.SphereGeometry(1,8,6),std({color:i%2?'#7f9370':'#8fa07f',roughness:.85})); put(L,...v(Math.cos(a)*2.9,7+rnd(),8+Math.sin(a)*2.6),.4,-a,.5).scale.set(1.5,.12,.6); }
+  // soap and tray
+  put(mesh(new THREE.CylinderGeometry(1.1,1.2,4.6,24),std({color:'#f2e4dc',roughness:.3})),...v(-24.5,2.3,6)); rod(v(-24.5,4.6,6),v(-24.5,6,6),.3,.3); rod(v(-24.5,6,6),v(-24.5,5.9,7.6),.2,.2);
+  // bottles in the niche
+  for(const [x,h,c] of [[27,5.6,'#f3ece4'],[30.2,6.3,'#e3c3b9'],[33.6,5,'#f3ece4']]) put(mesh(new THREE.CylinderGeometry(1,1,h,20),std({color:c,roughness:.35})),x,46.5+h/2,1.4).scale.z=.7;
+  // towels folded on the bench
+  for(const [y,w,c] of [[18.6,9,'#f4eee8'],[20.2,8.4,'#e2bdb3']]) { const m=mesh(new THREE.BoxGeometry(w,1.5,6.5),cl(c)); put(m,55.6,y+.5,5.2,0,Math.PI/4); }
+  // two floral prints, like the ones in the room now
+  for(const [y,z] of [[62,93],[62,108]]){ box(W-.9,W,y-6.5,y+6.5,z-5.5,z+5.5,M.white); const p=mesh(new THREE.PlaneGeometry(8.4,10.4),std({roughness:.9,map:tex(canvas(336,416,(g,w,h)=>{ g.fillStyle='#fbf6ef'; g.fillRect(0,0,w,h); for(let i=0;i<9;i++){ const x=w*(.25+rnd()*.5), yy=h*(.22+rnd()*.45), r=26+rnd()*26; g.strokeStyle='#8a9a76'; g.lineWidth=3; g.beginPath(); g.moveTo(w/2,h*.88); g.quadraticCurveTo(w/2,h*.7,x,yy); g.stroke(); for(let k=9;k>0;k--){ g.fillStyle=['#e3a7a2','#efc7c0','#d58f8e'][k%3]; g.beginPath(); g.ellipse(x+Math.cos(k*2.4)*k*1.6,yy+Math.sin(k*2.4)*k*1.6,r*k/9,r*k/11,k,0,7); g.fill(); } } }))})); put(p,W-.95,y,z,0,-Math.PI/2); } }
+TARGET=scene;
+
+// ---------- lights ----------
+for(const [x,z,i] of [[31,17,900],[50,58,1500],[82,88,900]]){ put(mesh(new THREE.CylinderGeometry(3.1,3.1,.2,32),M.trim),x,CEIL-.1,z).castShadow=false; put(mesh(new THREE.CylinderGeometry(2.3,2.3,.22,32),M.led),x,CEIL-.12,z).castShadow=false;
+  const s=new THREE.SpotLight('#fffaf4',i*4.4,0,1.25,.9,2); s.position.set(x,CEIL-1,z); s.target.position.set(x,0,z); s.castShadow=true; s.shadow.mapSize.set(1024,1024); s.shadow.bias=-.0008; s.shadow.normalBias=.35; s.shadow.radius=5; s.shadow.camera.near=2; s.shadow.camera.far=130; scene.add(s,s.target); }
+for(const x of [16,46]){ const p=new THREE.PointLight('#fff3e8',130,0,2); p.position.set(x,79,D-16); scene.add(p); }
+{ const f=new THREE.PointLight('#fffaf6',1100,0,2); f.position.set(56,66,60); scene.add(f); }
+scene.add(new THREE.HemisphereLight('#ffffff','#e6dfd9',1.75));
+// bath fan
+box(60,71,CEIL-.5,CEIL,72,83,M.trim,false); for(let k=0;k<7;k++) box(61.5,69.5,CEIL-.56,CEIL-.5,73.6+k*1.3,74+k*1.3,std({color:'#cfcac2'}),false);
+
+// ---------- camera + controls ----------
+const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,2000);
+function fitFov(){ const asp=innerWidth/innerHeight,h=THREE.MathUtils.degToRad(STILL?(+Q.get('fov')||78):84); cam.fov=Math.min(82,Math.max(50,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(h/2)/asp)))); cam.aspect=asp; cam.updateProjectionMatrix(); }
+fitFov();
+const EYE=60; let yaw=0,pitch=-.1; const pos=new THREE.Vector3(); let target=null;
+const VIEWS={
+  vanity:[[52,57,43],[33,47,115]],
+  shower:[[62,EYE,98],[30,42,10]],
+  inside:[[10,EYE,29],[56,30,3]],
+  toilet:[[56,EYE,56],[86,30,114]],
+  wide:[[94,63,43],[30,40,108]],
+  detail:[[31,50,78],[31,46,115]],
+};
+function lookAt(p,l){ const d=new THREE.Vector3(...l).sub(new THREE.Vector3(...p)); yaw=Math.atan2(-d.x,-d.z); pitch=Math.atan2(d.y,Math.hypot(d.x,d.z)); }
+function clampPos(p){ p.x=Math.max(6,Math.min(W-6,p.x)); if(p.x<SH.x2-6&&p.z<CURB.z2+8){ p.z=Math.max(8,p.z); } else p.z=Math.max(CURB.z2+6,p.z); p.z=Math.min(p.x<64?D-28:D-32,p.z); return p; }
+function go(name){ const [p,l]=VIEWS[name]; target={pos:new THREE.Vector3(...p),view:l}; }
+const TOUR=[
+  ['wide','Welcome in. The room keeps its layout, with a new vanity, shower, toilet and floor, and walls in a soft pink, Abalone Shell.'],
+  ['vanity','This is the 60 inch carved white vanity you sent us, with two sinks, and one of your arched mirrors over each side.'],
+  ['shower','The shower has light tile with a gray fleck, 7 feet high, a low curb, and a hinged glass door on the shower head side.'],
+  ['inside','A small corner bench sits at the end away from the shower head, with grab bars and a niche in easy reach.'],
+  ['toilet','A comfort height toilet, with a grab bar on the wall beside it.'],
+  ['wide','Use the Floor button to compare tile with a light wood-look floor.'] ];
+const $=id=>document.getElementById(id), tourBtn=$('tour'), cap=$('cap'); let tour=null;
+function tourStep(){ if(!tour) return; if(tour.i>=TOUR.length){ stopTour(); return; } const [v,txt]=TOUR[tour.i++]; go(v); target.slow=true; cap.textContent=txt; cap.style.display='block'; tour.t=setTimeout(tourStep,7000); }
+function startTour(){ stopTour(); tour={i:0}; tourBtn.innerHTML='&#9632; Stop tour'; tourBtn.classList.add('on'); tourStep(); }
+function stopTour(){ if(tour){ clearTimeout(tour.t); tour=null; } cap.style.display='none'; tourBtn.innerHTML='&#9654; Guided tour'; tourBtn.classList.remove('on'); }
+tourBtn.addEventListener('click',()=>{ tour?stopTour():startTour(); });
+let plank=Q.get('floor')==='plank'; const floorBtn=$('floorBtn');
+function syncFloor(){ M.floor.map=plank?floorPlank:floorTile; M.floor.roughness=plank?.6:.45; M.floor.needsUpdate=true; floorBtn.textContent=plank?'Floor: light wood look':'Floor: tile'; floorBtn.classList.toggle('on',plank); }
+floorBtn.addEventListener('click',()=>{ plank=!plank; syncFloor(); }); syncFloor();
+const s0=VIEWS[STILL]||VIEWS.wide; pos.set(...s0[0]); lookAt(...s0);
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{ stopTour(); go(b.dataset.v); }));
+const styleBtn=$('style'); styleBtn.addEventListener('click',()=>{ const o=styled.visible=!styled.visible; styleBtn.textContent=o?'Styling on':'Styling off'; styleBtn.classList.toggle('on',o); styleBtn.setAttribute('aria-pressed',o); });
+let drag=null; const el=renderer.domElement, ray=new THREE.Raycaster();
+el.addEventListener('pointerdown',e=>{ stopTour(); drag={x:e.clientX,y:e.clientY,moved:0}; el.setPointerCapture(e.pointerId); });
+el.addEventListener('pointermove',e=>{ if(!drag) return; const dx=e.clientX-drag.x,dy=e.clientY-drag.y; drag.moved+=Math.abs(dx)+Math.abs(dy); if(drag.moved>6) target=null; yaw+=dx*.005; pitch=Math.max(-1.2,Math.min(1.2,pitch+dy*.005)); drag.x=e.clientX; drag.y=e.clientY; });
+el.addEventListener('pointerup',e=>{ if(drag&&drag.moved<6){ const r=el.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam); const hit=ray.intersectObject(floor)[0]; if(hit) target={pos:clampPos(new THREE.Vector3(hit.point.x,EYE,hit.point.z))}; } drag=null; });
+const keys={}; addEventListener('keydown',e=>{ keys[e.key]=true; stopTour(); }); addEventListener('keyup',e=>{ keys[e.key]=false; });
+let hold=0; for(const [id,v] of [['fw',1],['bk',-1]]){ const b=$(id); b.addEventListener('pointerdown',()=>{ stopTour(); hold=v; }); ['pointerup','pointerleave','pointercancel'].forEach(t=>b.addEventListener(t,()=>hold=0)); }
+addEventListener('resize',()=>{ renderer.setSize(innerWidth,innerHeight); fitFov(); });
+function draw(){ cam.position.copy(pos); cam.rotation.set(pitch,yaw,0,'YXZ'); renderer.render(scene,cam); }
+let last=performance.now();
+function frame(t){ const dt=Math.min(.05,Math.max(0,(t-last)/1000)); last=t;
+  let mv=hold; if(keys.ArrowUp||keys.w) mv=1; if(keys.ArrowDown||keys.s) mv=-1; if(keys.ArrowLeft||keys.a) yaw+=1.6*dt; if(keys.ArrowRight||keys.d) yaw-=1.6*dt;
+  if(mv){ target=null; pos.x-=Math.sin(yaw)*mv*40*dt; pos.z-=Math.cos(yaw)*mv*40*dt; clampPos(pos); }
+  if(target){ const k=target.slow?1.1:4; pos.lerp(target.pos,Math.min(1,dt*k)); if(target.view){ const d=new THREE.Vector3(...target.view).sub(pos), ty=Math.atan2(-d.x,-d.z), tp=Math.atan2(d.y,Math.hypot(d.x,d.z)); const dy=((ty-yaw+Math.PI*3)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; yaw+=dy*Math.min(1,dt*k); pitch+=(tp-pitch)*Math.min(1,dt*k); } if(pos.distanceTo(target.pos)<.3&&!target.view) target=null; }
+  draw(); requestAnimationFrame(frame); }
+if(STILL){ window.__view=(p,l,f)=>{ pos.set(...p); lookAt(p,l); if(f){ const h=THREE.MathUtils.degToRad(f); cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(h/2)/cam.aspect)); cam.updateProjectionMatrix(); } draw(); }; window.__VIEWS=VIEWS; window.__draw=draw; }
+else { requestAnimationFrame(frame); if(Q.has('tour')) setTimeout(startTour,800); }
+window.__ready=true;
+</script></body></html>
