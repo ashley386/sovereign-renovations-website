@@ -71,6 +71,17 @@
     }).catch(function () { msg('le-msg', 'That didn’t save. Please try again.'); }).then(function () { b.disabled = false; b.textContent = 'Publish to their page'; });
   });
 
+  // Preview as client: opens their concept & ballpark page as they'd see it, using what's in this form right now.
+  // Nothing is saved or published; the form values ride along in this browser's storage only.
+  function previewAsClient(e) {
+    if (e) e.preventDefault();
+    if (!lead || !lead.pageKey) { msg('le-msg', 'Their page link isn’t made yet. Publish or save a draft once, then preview.'); return; }
+    try { localStorage.setItem('sr-lead-preview-' + lead.pageKey, JSON.stringify({ at: Date.now(), data: body() })); } catch (err) {}
+    window.open(location.origin + '/portal/lead.html?k=' + lead.pageKey + '&preview=1&as=client', '_blank', 'noopener');
+  }
+  $('le-asclient').onclick = previewAsClient;
+  $('le-asclient-top').onclick = previewAsClient;
+
   // Draft for review: saved without changing the lead's page, so Greg can look it over and adjust the ballpark first.
   function draftUrl() { return lead && lead.pageKey && lead.draftKey ? location.origin + '/portal/lead.html?k=' + lead.pageKey + '&preview=1&d=' + lead.draftKey : ''; }
   function drawDraft() {
@@ -146,6 +157,7 @@
     var has = !!l.pageKey; link = has ? location.origin + '/portal/lead.html?k=' + l.pageKey : '';
     $('le-nolink').hidden = has; $('le-send').hidden = !has; $('le-link').value = link;
     $('le-preview').hidden = !has; if (has) $('le-preview').href = link + '&preview=1';
+    $('le-asclient-top').hidden = !has;
   }
   function setupHref(l) {
     return 'admin-setup.html?name=' + encodeURIComponent((l.name || '') + (page && page.type ? ' ' + page.type : '')) + '&type=' + encodeURIComponent(page && page.type ? (/bath|powder/i.test(page.type) ? 'Bathroom' : /laundry|mud/i.test(page.type) ? 'Laundry' : /wall/i.test(page.type) ? 'Feature wall' : /multiple/i.test(page.type) ? 'A la carte' : 'Kitchen') : '') + '&lead=' + encodeURIComponent(l.id) +
