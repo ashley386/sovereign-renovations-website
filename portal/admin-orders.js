@@ -21,6 +21,19 @@
     var o = orders(), st = o.items, ch = get('choices', {}), out = [], waiting = [];
     get('boards', []).forEach(function (b) {
       if (!b || b.status !== 'sent') return;
+      if (b.many) { // one row per item; an item they took off after it was ordered stays listed, marked changed
+        var picks = SRPicks(b, ch[b.id]);
+        if (!picks.length) waiting.push(b);
+        (b.options || []).forEach(function (o) {
+          var key = b.id + ':' + o.id, s = st[key] || {}, p = picks.filter(function (x) { return x.o.id === o.id; })[0], started = !!(s.status && s.status !== 'todo');
+          if (!p && !started) return;
+          var pickId = o.id + 'x' + (p ? p.qty : 0);
+          out.push({ key: key, item: b.name || '', group: b.group || '', choice: o.name || '', letter: o.letter || '', details: o.details || '', vendor: s.vendor != null ? s.vendor : (o.vendor || ''),
+            qty: Number(s.qty != null ? s.qty : p && p.qty) || 1, wants: p ? p.qty : 0, many: true, cost: Number(s.cost != null ? s.cost : o.cost) || 0, link: o.link || '', status: s.status || 'todo', orderNo: s.orderNo || '', orderedAt: s.orderedAt || '',
+            receivedAt: s.receivedAt || '', receipt: s.receipt || null, note: s.note || '', source: 'board', pickId: pickId, changed: started && (!p || !!(s.choice && s.choice !== pickId)) });
+        });
+        return;
+      }
       var opts = b.options || [], c = ch[b.id], pick = opts.filter(function (x) { return x.id === c; })[0] || (typeof c === 'number' ? opts[c] : null);
       if (!pick) { waiting.push(b); return; }
       var s = st[b.id] || {};
@@ -90,7 +103,7 @@
       '<div class="or-main"><b>' + esc(x.item) + (x.source === 'added' ? ' <em class="or-tag">Added</em>' : '') + '</b>' +
       (x.choice ? '<span>' + (x.letter ? 'Option ' + esc(x.letter) + ': ' : '') + esc(x.choice) + (x.details ? ' &middot; ' + esc(x.details) : '') + '</span>' : (x.details ? '<span>' + esc(x.details) + '</span>' : '')) +
       '<span class="or-meta">' + meta + '</span>' + due +
-      (x.changed ? '<span class="or-chip late">The client changed this choice after you ordered. Check the order.</span>' : '') +
+      (x.changed ? '<span class="or-chip late">The client changed this ' + (x.many ? (x.wants ? 'to ' + x.wants : 'and took it off') : 'choice') + ' after you ordered. Check the order.</span>' : '') +
       (x.receipt ? '<span class="or-meta">Receipt: <a href="' + esc(x.receipt.url) + '" target="_blank" rel="noopener">' + esc(x.receipt.name) + '</a></span>' : '') +
       (x.note ? '<span class="or-meta">' + esc(x.note) + '</span>' : '') + '</div>' +
       '<div class="or-acts"><span class="pt-status' + (x.status === 'received' ? ' paid' : '') + '">' + STATUS[x.status] + '</span>' +
@@ -109,14 +122,14 @@
       var o = orders(), d = today();
       rows().rows.filter(function (x) { return x.status === 'todo' && ((x.vendor || '').trim() || 'No vendor yet') === all.dataset.vendor; }).forEach(function (x) {
         var f = { status: 'ordered', orderedAt: d, orderNo: n.trim() || x.orderNo || '' };
-        var ex = o.extra.filter(function (y) { return y.key === x.key; })[0]; if (ex) Object.assign(ex, f); else o.items[x.key] = Object.assign({}, o.items[x.key] || {}, f, { choice: x.pickId });
+        var ex = o.extra.filter(function (y) { return y.key === x.key; })[0]; if (ex) Object.assign(ex, f); else o.items[x.key] = Object.assign({}, o.items[x.key] || {}, f, { choice: x.pickId }, x.many ? { qty: x.qty } : {});
       });
       save(o); return;
     }
     var b = e.target.closest('[data-act]'); if (!b) return;
     var li = b.closest('[data-key]'), key = li.dataset.key, x = rows().rows.filter(function (y) { return y.key === key; })[0]; if (!x) return;
     var act = b.dataset.act;
-    if (act === 'ordered') { var no = prompt('Order # (optional):', x.orderNo || ''); if (no === null) return; patch(key, { status: 'ordered', orderedAt: today(), orderNo: no.trim(), choice: x.pickId }); }
+    if (act === 'ordered') { var no = prompt('Order # (optional):', x.orderNo || ''); if (no === null) return; patch(key, Object.assign({ status: 'ordered', orderedAt: today(), orderNo: no.trim(), choice: x.pickId }, x.many ? { qty: x.qty } : {})); }
     if (act === 'received') patch(key, { status: 'received', receivedAt: today() });
     if (act === 'remove' && confirm('Remove "' + x.item + '" from orders?')) { var o = orders(); o.extra = o.extra.filter(function (y) { return y.key !== key; }); save(o); }
     if (act === 'receipt') { pendingReceipt = key; $('or-file').value = ''; $('or-file').click(); }
@@ -136,6 +149,7 @@
       if (st !== 'todo' && !x.orderedAt) fields.orderedAt = d; if (st === 'received' && !x.receivedAt) fields.receivedAt = d;
       if (st === 'todo') { fields.orderedAt = ''; fields.receivedAt = ''; }
       if (x.source === 'board') { fields.choice = x.pickId; if (x.item) {} }
+      if (x.many && st === 'todo' && fields.qty === x.wants) fields.qty = null;   // same as what the client asked for: keep following their number
       patch(x.key, fields);
     };
   }
