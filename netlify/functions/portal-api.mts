@@ -48,7 +48,7 @@ async function whoAmI() {
 }
 
 type Opt = { id?: string; letter?: string; name?: string; details?: string; vendor?: string; link?: string; qty?: number; cost?: number; photo?: string; bg?: string }
-type Board = { id: string; name?: string; group?: string; due?: string; limit?: number; range?: string; showRange?: boolean; addon?: boolean; note?: string; status?: string; options?: Opt[] }
+type Board = { id: string; name?: string; group?: string; due?: string; limit?: number; range?: string; showRange?: boolean; addon?: boolean; many?: boolean; note?: string; status?: string; options?: Opt[] }
 
 // What a client sees of a board: only boards that were sent, no costs or vendors; the product link and the amount over budget.
 // Boards whose choice the client can no longer change: locked by Ashley, or ordered (unless she unlocked it).
@@ -56,12 +56,35 @@ function lockedBoards(boards: unknown, orders: any): Set<string> {
   const st = (orders && orders.items) || {}, out = new Set<string>()
   for (const b of (Array.isArray(boards) ? boards : []) as any[]) {
     if (!b) continue
-    const ordered = st[b.id] && (st[b.id].status === "ordered" || st[b.id].status === "received")
+    const isOrdered = (s: any) => s && (s.status === "ordered" || s.status === "received")
+    // A "choose several" board has one order row per item (boardId:optionId); it locks once any of them is ordered.
+    const ordered = isOrdered(st[b.id]) || Object.keys(st).some((k) => k.startsWith(b.id + ":") && isOrdered(st[k]))
     if (b.locked === true || (b.locked !== false && ordered)) out.add(b.id)
   }
   return out
 }
-function boardsForClient(boards: unknown, orders?: any): unknown[] {
+// What the client picked on a board. Most boards are one choice, saved as the option's id (older saves: its position).
+// "Choose several" boards (b.many) save { optionId: quantity }. Same rules as SRPicks in portal/project-nav.js.
+function picksOf(b: Board, c: any): { o: Opt; qty: number }[] {
+  const opts = b.options || []
+  if (b.many && c && typeof c === "object") {
+    return opts.filter((o) => Number(c[o.id as string]) > 0).map((o) => ({ o, qty: Math.min(999, Math.round(Number(c[o.id as string]))) || 1 }))
+  }
+  const o = opts.find((x) => x.id === c) || (typeof c === "number" ? opts[c] : undefined)
+  return o ? [{ o, qty: Number(o.qty) || 1 }] : []
+}
+// How much the client's picks go over: everything picked on the board together against its allowance (no markup).
+function overFor(b: Board, picks: { o: Opt; qty: number }[]): number {
+  const total = picks.reduce((t, p) => t + (Number(p.o.cost) || 0) * p.qty, 0), limit = Number(b.limit) || 0
+  return b.addon === true ? Math.round(total) : limit > 0 ? Math.max(0, Math.round(total - limit)) : 0
+}
+// The amount over on each "choose several" board, by board id. Clients never get our costs, so the server adds it up.
+function manyOver(boards: unknown, choices: any): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const b of (Array.isArray(boards) ? boards : []) as Board[]) if (b && b.many && b.status === "sent") out[b.id] = overFor(b, picksOf(b, (choices || {})[b.id]))
+  return out
+}
+function boardsForClient(boards: unknown, orders?: any, choices?: any): unknown[] {
   if (!Array.isArray(boards)) return []
   const locked = lockedBoards(boards, orders)
   // "Coming soon" sections go to the client by name and note only, so they know they're on the way.
@@ -70,6 +93,7 @@ function boardsForClient(boards: unknown, orders?: any): unknown[] {
   return (boards as Board[]).filter((b) => b && b.status === "sent").map((b) => ({
     id: b.id, name: b.name || "", group: b.group || "", due: b.due || "", note: b.note || "", locked: locked.has(b.id),
     range: b.showRange ? b.range || "" : "", addon: b.addon === true,
+    ...(b.many ? { many: true, hasLimit: Number(b.limit) > 0, over: overFor(b, picksOf(b, (choices || {})[b.id])) } : {}),
     options: (b.options || []).map((o) => {
       // Item cost x qty compared straight to the allowance; the client sees "In budget" or the amount over.
       // The option's markup % is for Ashley and Greg only: it never reaches the client or their price tags.
@@ -79,7 +103,10 @@ function boardsForClient(boards: unknown, orders?: any): unknown[] {
       const over = b.addon === true ? Math.round(price) : limit > 0 ? Math.max(0, Math.round(price - limit)) : 0
       // The product link goes to the client too (web links only), so they can click the picture to see the item.
       const link = /^https?:\/\//i.test(String(o.link || "").trim()) ? String(o.link).trim() : ""
-      return { id: o.id, letter: o.letter || "", name: o.name || "", details: o.details || "", photo: o.photo || "", bg: o.bg || "", link, upgrade: over }
+      const base = { id: o.id, letter: o.letter || "", name: o.name || "", details: o.details || "", photo: o.photo || "", bg: o.bg || "", link }
+      // On a "choose several" board the allowance covers the whole board, so an item has no tag of its own
+      // (an add-on item shows its price each, like other add-on boards).
+      return b.many ? { ...base, qty: Number(o.qty) || 1, upgrade: b.addon === true ? Math.round(Number(o.cost) || 0) : 0 } : { ...base, upgrade: over }
     }),
   }) as unknown).concat(soon)
 }
@@ -221,9 +248,18 @@ async function clientChangeNotice(context: Context, id: string, section: string,
   const who = me.name || me.email
   if (section === "choices") {
     const prev = before || {}, next = after || {}
-    const boards = boardsForClient(await get("boards")) as { id: string; name: string; options: { id: string; letter: string; name: string; upgrade: number }[] }[]
+    const raw = await get("boards")
+    const boards = boardsForClient(raw) as { id: string; name: string; many?: boolean; options: { id: string; letter: string; name: string; upgrade: number }[] }[]
     const lines: string[] = []
     for (const b of boards) {
+      if (b.many) { // several items, each with a quantity: list everything they have now, and what they took off
+        const full = (raw as Board[]).find((x) => x.id === b.id) as Board, now = picksOf(full, next[b.id]), was = picksOf(full, prev[b.id])
+        const list = (p: { o: Opt; qty: number }[]) => p.map((x) => `${x.qty} x ${x.o.name || "Option " + x.o.letter}`)
+        if (list(now).join("|") === list(was).join("|")) continue
+        const over = overFor(full, now), off = was.filter((w) => !now.some((n) => n.o.id === w.o.id)).map((w) => w.o.name || "Option " + w.o.letter)
+        lines.push(`- ${b.name}: ${now.length ? list(now).join(", ") : "nothing chosen now"}${over ? ` (upgrade +$${over.toLocaleString("en-US")}, approved as a change order)` : now.length ? " (included)" : ""}${off.length ? `. Took off: ${off.join(", ")}` : ""}`)
+        continue
+      }
       if (next[b.id] === undefined || next[b.id] === prev[b.id]) continue
       const o = b.options.find((x) => x.id === next[b.id]) || (typeof next[b.id] === "number" ? b.options[next[b.id]] : undefined)
       if (!o) continue
@@ -323,6 +359,16 @@ function orderRows(boards: any, choices: any, orders: any) {
   const rows: any[] = []
   for (const b of (Array.isArray(boards) ? boards : []) as Board[]) {
     if (!b || b.status !== "sent") continue
+    if (b.many) { // one row per item; an item they took off after it was ordered stays listed, marked changed
+      const picks = picksOf(b, ch[b.id])
+      for (const opt of (b.options || []) as any[]) {
+        const key = `${b.id}:${opt.id}`, s = st[key] || {}, p = picks.find((x) => x.o.id === opt.id), started = !!(s.status && s.status !== "todo")
+        if (!p && !started) continue
+        rows.push({ key, changed: started && (!p || !!(s.choice && s.choice !== `${opt.id}x${p.qty}`)), item: b.name || "", group: b.group || "", choice: opt.name || "", details: opt.details || "", vendor: s.vendor ?? opt.vendor ?? "",
+          qty: Number(s.qty ?? p?.qty) || 1, cost: Number(s.cost ?? opt.cost) || 0, link: opt.link || "", status: s.status || "todo", orderNo: s.orderNo || "", orderedAt: s.orderedAt || "", receivedAt: s.receivedAt || "", receipt: s.receipt || null, note: s.note || "", source: "board" })
+      }
+      continue
+    }
     const opts = b.options || [], c = ch[b.id], pick: any = opts.find((x) => x.id === c) || (typeof c === "number" ? opts[c] : null)
     if (!pick) continue
     const s = st[b.id] || {}
@@ -963,7 +1009,7 @@ export default async (req: Request, context: Context) => {
         if (v !== null) doc[section] = v
       }))
       if (!isAdmin) {
-        doc.boards = boardsForClient(doc.boards, await get("orders"))
+        doc.boards = boardsForClient(doc.boards, await get("orders"), doc.choices)
         for (const s of ["dates", "files", "invoices"]) {   // items Ashley switched to Hidden never reach the client
           if (Array.isArray(doc[s])) { const shown = (doc[s] as any[]).filter((x) => x && x.show !== false); if (shown.length) doc[s] = shown; else delete doc[s] }
         }
@@ -1125,13 +1171,20 @@ export default async (req: Request, context: Context) => {
       }
       if (!isAdmin && section === "choices") { // a locked (or ordered) selection can't be changed or cleared by the client
         const prev = before || {}, next = value && typeof value === "object" ? value : {}
-        for (const id of lockedBoards(await get("boards"), await get("orders"))) { if (prev[id] !== undefined) next[id] = prev[id]; else delete next[id] }
+        const boards = await get("boards")
+        for (const id of lockedBoards(boards, await get("orders"))) { if (prev[id] !== undefined) next[id] = prev[id]; else delete next[id] }
+        for (const b of (Array.isArray(boards) ? boards : []) as Board[]) {   // keep only real items and whole quantities from 1 to 999
+          if (!b || !b.many || !next[b.id] || typeof next[b.id] !== "object") continue
+          const picks = picksOf(b, next[b.id])
+          if (picks.length) next[b.id] = Object.fromEntries(picks.map((p) => [p.o.id, p.qty])); else delete next[b.id]
+        }
         value = next
       }
       if (value === null) await store().delete(`${key}/${section}`)
       else await store().setJSON(`${key}/${section}`, value)
       await touch(section)
       if (!isAdmin) await clientChangeNotice(context, id, section, before, value, me, get)
+      if (section === "choices") return json({ ok: true, over: manyOver(await get("boards"), value) })
       return json({ ok: true })
     }
     return json({ error: "method" }, 405)

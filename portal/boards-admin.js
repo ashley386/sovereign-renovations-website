@@ -22,6 +22,13 @@
   // What the client's price tag says: an add-on board shows the full price as not in the original estimate.
   function tagText(b, up) { return up ? '+' + money(up) + (b.addon ? ' · not in original estimate' : ' over budget') : 'In budget'; }
   function letters(b) { (b.options || []).forEach(function (o, i) { o.letter = String.fromCharCode(65 + i); }); }
+  // A "choose several" board (b.many): the client can approve more than one item and set how many of each. The allowance covers them all together.
+  function picks(b) { return SRPicks(b, choices()[b.id]); }
+  function overAll(b) {
+    if (!b.many) { var o = chosen(b); return o ? over(b, o) : 0; }
+    var t = picks(b).reduce(function (s, p) { return s + (Number(p.o.cost) || 0) * p.qty; }, 0), l = Number(b.limit) || 0;
+    return b.addon ? Math.round(t) : l > 0 ? Math.max(0, Math.round(t - l)) : 0;
+  }
   function chosen(b) { // the option the client picked (stored by option id; older saves used the position)
     var c = choices()[b.id]; if (c == null) return null;
     return (b.options || []).filter(function (o) { return o.id === c; })[0] || (typeof c === 'number' ? (b.options || [])[c] : null) || null;
@@ -69,6 +76,7 @@
     if (b.hidden) return '<i class="st draft">Hidden</i>';
     if (b.status === 'soon') return '<i class="st wait">Coming soon</i>';
     if (b.status !== 'sent') return '<i class="st draft">Draft</i>';
+    if (b.many) { var n = picks(b).length, u = overAll(b); return !n ? '<i class="st wait">Waiting</i>' : u ? '<i class="st up">+' + money(u) + ' over</i>' : '<i class="st ok">Chose ' + n + '</i>'; }
     var o = chosen(b); if (!o) return '<i class="st wait">Waiting</i>';
     var up = over(b, o); return up ? '<i class="st up">+' + money(up) + ' over</i>' : '<i class="st ok">Chose ' + esc(o.letter) + '</i>';
   }
@@ -87,7 +95,7 @@
       html += '<button type="button" class="ab-hidtoggle" data-hidtoggle>' + (openHid ? '&#9662;' : '&#9656;') + ' Hidden boards (' + hid.length + ')</button>' +
         (openHid ? hid.map(function (b) { return '<a class="ab-item ab-hid' + (cur && b.id === cur.id ? ' on' : '') + '" href="#' + b.id + '" data-id="' + b.id + '"><span>' + esc(b.name || 'Untitled board') + '</span>' + status(b) + '</a>'; }).join('') : '');
     }
-    boards.forEach(function (b) { var o = !b.hidden && b.status === 'sent' && chosen(b); if (o) total += over(b, o); });
+    boards.forEach(function (b) { if (!b.hidden && b.status === 'sent') total += overAll(b); });
     $('ab-list').innerHTML = html || '<p class="ab-empty">No boards yet. Start one above, or start from a checklist.</p>';
     $('ab-total').innerHTML = 'Client upgrades so far <b>+' + money(total) + '</b>';
   }
@@ -100,7 +108,7 @@
     if (cur) history.replaceState(null, '', '#' + cur.id);
     side(); editor();
   }
-  function ordered(b) { var o = {}; try { o = JSON.parse(localStorage.getItem('sr-portal-orders')) || {}; } catch (e) {} var s = (o.items || {})[b.id]; return !!(s && (s.status === 'ordered' || s.status === 'received')); }
+  function ordered(b) { return SROrdered(b); }
   function isLocked(b) { return b.locked === true || (b.locked !== false && ordered(b)); }
   function lockHTML(b) {
     if (b.status !== 'sent') return '';
@@ -110,10 +118,10 @@
   function editor() {
     var main = $('ab-main');
     if (!cur) { main.innerHTML = '<section class="ab-card"><h2>Pick a board</h2><p class="ab-sub">Choose a board on the left, or start a new one.</p></section>'; return; }
-    var b = cur, o = chosen(b), d = choiceDates()[b.id];
+    var b = cur, o = chosen(b), d = choiceDates()[b.id], got = b.many ? picks(b) : [];
     main.innerHTML =
       '<section class="ab-card"><div class="ab-card-head"><h2>' + esc(b.name || 'Untitled board') + '</h2><div class="ab-status">' +
-        (b.hidden ? '<span class="st draft">Hidden &middot; client can&rsquo;t see this</span>' : b.status === 'soon' ? '<span class="st wait">Coming soon &middot; the client sees this section, but no options yet</span>' : b.status === 'sent' ? (o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Client chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on client</span>') : '<span class="st draft">Draft &middot; client can&rsquo;t see this yet</span>') +
+        (b.hidden ? '<span class="st draft">Hidden &middot; client can&rsquo;t see this</span>' : b.status === 'soon' ? '<span class="st wait">Coming soon &middot; the client sees this section, but no options yet</span>' : b.status === 'sent' ? (got.length ? '<span class="st ' + (overAll(b) ? 'up' : 'ok') + '">Client chose ' + got.length + ' item' + (got.length === 1 ? '' : 's') + (overAll(b) ? ' &middot; +' + money(overAll(b)) + (b.addon ? ' add-on' : ' over') : '') + (d ? ' &middot; ' + esc(d) : '') + '</span>' : o ? '<span class="st ' + (over(b, o) ? 'up' : 'ok') + '">Client chose Option ' + esc(o.letter) + (d ? ' &middot; ' + esc(d) : '') + '</span>' : '<span class="st wait">Sent &middot; waiting on client</span>') : '<span class="st draft">Draft &middot; client can&rsquo;t see this yet</span>') +
       '</div></div>' + lockHTML(b) + '<div class="ab-fields">' +
         '<label>Board name<input type="text" data-f="name" value="' + esc(b.name) + '"></label>' +
         '<label>Category<select data-f="group">' + GROUPS.map(function (g) { return '<option' + (g === b.group ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label>' +
@@ -121,11 +129,12 @@
         '<label>Due date<input type="date" data-f="due" value="' + esc(b.due) + '"></label>' +
         '<label>Allowance or estimate limit ($)<input type="number" min="0" data-f="limit" value="' + esc(b.limit) + '"><small>Options that cost more than this show the client how much over budget they are. Leave blank if it&rsquo;s all included.</small></label>' +
         '<label class="chk wide"><input type="checkbox" data-f="addon"' + (b.addon ? ' checked' : '') + '> Not in the original estimate (add-on): the client sees each option&rsquo;s full price marked &ldquo;not in original estimate&rdquo; instead of over budget</label>' +
+        '<label class="chk wide"><input type="checkbox" data-f="many"' + (b.many ? ' checked' : '') + '> Client can choose more than one and set how many of each (hooks, towel bars, pulls). The allowance covers everything they choose together. Leave this off when they only need one: approving an option declines the others.</label>' +
         '<label class="wide">Range to show the client (optional)<input type="text" data-f="range" placeholder="e.g. $6,000&ndash;$7,000" value="' + esc(b.range) + '"></label>' +
         '<label class="chk"><input type="checkbox" data-f="showRange"' + (b.showRange ? ' checked' : '') + '> Show this range to the client</label>' +
         '<label class="wide">Note to client<textarea data-f="note">' + esc(b.note) + '</textarea></label>' +
       '</div></section>' +
-      '<section class="ab-card"><div class="ab-card-head"><h2>Options <small>' + (b.options || []).length + ' &middot; client chooses one</small></h2><span class="ab-hint">Your cost &times; qty, compared to the allowance. The client sees &ldquo;In budget&rdquo; or how much over it is.</span></div>' +
+      '<section class="ab-card"><div class="ab-card-head"><h2>Options <small>' + (b.options || []).length + ' &middot; client chooses ' + (b.many ? 'as many as they need' : 'one') + '</small></h2><span class="ab-hint">Your cost &times; qty, compared to the allowance. The client sees &ldquo;In budget&rdquo; or how much over it is.</span></div>' +
         '<div class="ab-opts" id="ab-opts"></div>' +
         '<button class="sr-btn ab-add" type="button" id="ab-lib">+ Add from library</button><button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-add">+ Add a new option</button>' +
         '<button class="sr-btn ghost ab-add ab-lib" type="button" id="ab-photos">Get photos from links</button><span class="ab-photos-msg" id="ab-photos-msg"></span></section>' +
@@ -159,7 +168,13 @@
     };
     main.querySelectorAll('[data-f]').forEach(function (el) {
       el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', function () {
-        var k = el.dataset.f; b[k] = el.type === 'checkbox' ? el.checked : (k === 'limit' ? (el.value === '' ? '' : Number(el.value)) : el.value);
+        var k = el.dataset.f;
+        if (k === 'many') {
+          if (picks(b).length && b.many && !confirm('The client already approved items here. If you turn this off, they will need to choose again. Turn it off?')) { el.checked = true; return; }
+          if (el.checked) b.many = true; else delete b.many;
+          save(true); side(); editor(); return;
+        }
+        b[k] = el.type === 'checkbox' ? el.checked : (k === 'limit' ? (el.value === '' ? '' : Number(el.value)) : el.value);
         if (k === 'limit' || k === 'addon') main.querySelectorAll('.ab-opt').forEach(function (r) { r._calc(); });
         if (k === 'name' || k === 'group') side();
         save();
@@ -200,14 +215,14 @@
   }
 
   function optRow(o) {
-    var b = cur, box = $('ab-opts'), d = document.createElement('div'), pick = chosen(b);
+    var b = cur, box = $('ab-opts'), d = document.createElement('div'), got = b.many ? picks(b).filter(function (p) { return p.o.id === o.id; })[0] : null, pick = b.many ? (got ? o : null) : chosen(b);
     d.className = 'ab-opt' + (pick && pick.id === o.id ? ' chosen' : '');
     var photo = o.photo ? '#fff url(' + o.photo + ') center/contain no-repeat' : (o.bg || '#f3efe7');
     d.innerHTML =
       '<div class="ab-photo-col"><label class="ab-photo" style="background:' + esc(photo) + '"><input type="file" accept="image/*"><span>' + (o.photo || o.bg ? 'Replace photo' : '+ Upload photo') + '</span></label>' +
         '<button type="button" class="ab-fromlink">Get photo &amp; info from link</button></div>' +
       '<div class="ab-opt-fields">' +
-        '<div class="ab-opt-top"><span class="pt-opt-letter">Option ' + esc(o.letter) + (pick && pick.id === o.id ? ' &middot; <b>client&#39;s choice</b>' : '') + '</span><span class="ab-opt-acts"><select class="ab-move" title="Move this option to another section"><option value="">Move to…</option>' +
+        '<div class="ab-opt-top"><span class="pt-opt-letter">Option ' + esc(o.letter) + (pick && pick.id === o.id ? ' &middot; <b>' + (got ? 'client wants ' + got.qty : 'client&#39;s choice') + '</b>' : pick ? ' &middot; <span class="ab-declined">declined</span>' : '') + '</span><span class="ab-opt-acts"><select class="ab-move" title="Move this option to another section"><option value="">Move to…</option>' +
           boards.filter(function (x) { return x !== b && !x.hidden; }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc((x.room ? x.room + ' · ' : '') + (x.name || 'Untitled')) + '</option>'; }).join('') +
           '</select><button type="button" class="ab-x" title="Remove option">Remove</button></span></div>' +
         '<label>Name<input type="text" data-o="name" value="' + esc(o.name) + '"></label>' +
@@ -224,6 +239,7 @@
       d.querySelector('.ab-ours').textContent = money(marked(o));
       var up = over(b, o), tag = d.querySelector('.ab-tag');
       tag.className = 'ab-tag pt-budget ' + (up ? 'over' : 'ok'); tag.textContent = tagText(b, up);
+      if (b.many) { up = b.addon ? Math.round(Number(o.cost) || 0) : 0; tag.className = 'ab-tag' + (up ? ' pt-budget over' : ''); tag.textContent = up ? '+' + money(up) + ' each · not in original estimate' : 'A quantity box'; }
     };
     d.querySelectorAll('[data-o]').forEach(function (el) {
       el.addEventListener('input', function () { var k = el.dataset.o; o[k] = el.type === 'number' ? Number(el.value) || 0 : el.value; d._calc(); save(); });
@@ -333,7 +349,7 @@
     btn.onclick = function () {
       var L = window.SRLibrary && SRLibrary.LISTS[btn.dataset.checklist]; if (!L) return;
       var have = boards.map(function (b) { return (b.name || '').toLowerCase(); }), made = 0, first = null;
-      L.items.forEach(function (it) { if (have.indexOf(it[0].toLowerCase()) >= 0) return; var b = add(it[0], GROUP_OF[it[1]] || (btn.dataset.checklist === 'bath' ? 'Bath' : 'Other')); made++; first = first || b; });
+      L.items.forEach(function (it) { if (have.indexOf(it[0].toLowerCase()) >= 0) return; var b = add(it[0], GROUP_OF[it[1]] || (btn.dataset.checklist === 'bath' ? 'Bath' : 'Other')); if (it[1] === 'Bath hardware') b.many = true; made++; first = first || b; });
       if (!made) { alert('You already have a board for everything on the ' + L.title + ' checklist.'); return; }
       save(true); open(first.id); alert('Added ' + made + ' draft boards from the ' + L.title + ' checklist. Fill in options, then show each one to the client when it’s ready.');
     };
@@ -355,6 +371,7 @@
 
 (function () { var st = document.createElement('style'); st.textContent =
   '.ab-opt-acts{display:flex;gap:10px;align-items:center}.ab-move{font:inherit;font-size:13px;padding:3px 6px;border:1px solid #d8d1c5;background:#fff;color:#5d5850;max-width:220px}' +
+  '.ab-declined{color:#8f897e}' +
   '.ab-lock{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#f6f4ee;padding:10px 14px;margin:0 0 16px;font-size:14px;color:#5d5850}.ab-lock.on{background:#f6f1e6}' +
   '.ab-lock-t{display:flex!important;gap:10px;align-items:center;cursor:pointer;letter-spacing:0!important;text-transform:none!important}.ab-lock-t b{font-weight:500;color:var(--sr-ink);font-size:15px}';
   document.head.appendChild(st); })();

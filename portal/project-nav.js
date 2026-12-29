@@ -19,6 +19,21 @@
     if (want && have && have !== want) { KEYS.forEach(function (k) { localStorage.removeItem(k); }); localStorage.setItem('sr-portal-project', want); }
   } catch (e) {}
 
+  // What the client picked on a selection board: [{ o: option, qty: how many }]. Most boards are one choice, saved as the option's id
+  // (older saves: its position). "Choose several" boards (b.many) save { optionId: quantity }. Same rules as picksOf() on the server.
+  window.SRPicks = function (b, c) {
+    var opts = b.options || [];
+    if (b.many && c && typeof c === 'object') return opts.filter(function (o) { return Number(c[o.id]) > 0; }).map(function (o) { return { o: o, qty: Math.min(999, Math.round(Number(c[o.id]))) || 1 }; });
+    var o = opts.filter(function (x) { return x.id === c; })[0] || (typeof c === 'number' ? opts[c] : null);
+    return o ? [{ o: o, qty: Number(o.qty) || 1 }] : [];
+  };
+  // Has this board (or, on a "choose several" board, any item on it) been ordered?
+  window.SROrdered = function (b) {
+    var o = {}; try { o = JSON.parse(localStorage.getItem('sr-portal-orders')) || {}; } catch (e) {}
+    var it = o.items || {};
+    return Object.keys(it).some(function (k) { return (k === b.id || k.indexOf(b.id + ':') === 0) && it[k] && (it[k].status === 'ordered' || it[k].status === 'received'); });
+  };
+
   function meta() { try { return JSON.parse(localStorage.getItem('sr-portal-meta')) || null; } catch (e) { return null; } }
 
   function carry() {

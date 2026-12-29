@@ -59,7 +59,7 @@ function startSync(project, role) {
       let v = null; try { v = JSON.parse(localStorage.getItem(key)); } catch (e) {}
       const path = COMPANY[key] ? `project/company/${COMPANY[key]}` : `project/${project}/${SECTIONS[key]}`;
       api(path, { method: 'PUT', body: JSON.stringify(v) })
-        .then(() => document.dispatchEvent(new CustomEvent('sr-portal-saved', { detail: { key } })))
+        .then((result) => document.dispatchEvent(new CustomEvent('sr-portal-saved', { detail: { key, result } })))
         .catch((e) => { console.warn('Portal save failed', key, e); document.dispatchEvent(new CustomEvent('sr-portal-save-failed', { detail: { key, error: String(e.message || e) } })); });
     }, 400);
   }
