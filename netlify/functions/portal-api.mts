@@ -7,6 +7,7 @@ import { getUser, getIdentityConfig } from "@netlify/identity"
 import { getStore } from "@netlify/blobs"
 import nodemailer from "nodemailer"
 import type { Config, Context } from "@netlify/functions"
+import { estimateForClient, partsShown } from "../lib/estimate-parts.mts"
 
 // Sections a client may overwrite directly.
 const CLIENT_WRITE = ["choices", "choiceDates", "upgrades", "clientDates", "clientFiles", "estimateRequests"]
@@ -1096,8 +1097,10 @@ export default async (req: Request, context: Context) => {
         }
         const c = doc.contract as { status?: string } | undefined
         if (c && c.status !== "sent" && c.status !== "signed") delete doc.contract
-        const est = doc.estimate as { status?: string } | undefined
-        if (est && est.status !== "shared") delete doc.estimate
+        const est = estimateForClient(doc.estimate, doc.visibility)
+        if (est) doc.estimate = est; else delete doc.estimate
+        const rq = doc.estimateRequests as { approved?: { total?: number } } | undefined
+        if (rq?.approved && est?.status !== "shared") delete rq.approved.total   // no price while the estimate is hidden
         await logActivity(id, me.name || me.email, [{ text: "Opened the portal", view: true }])
       }
       return json(doc)
@@ -1133,7 +1136,7 @@ export default async (req: Request, context: Context) => {
       const typed = String(name || "").trim().slice(0, 120)
       if (!typed || agree !== true) return json({ error: "name-and-agreement-required" }, 400)
       const est = await get("estimate")
-      if (!est || est.status !== "shared") return json({ error: "nothing-to-approve" }, 409)
+      if (!partsShown(est, await get("visibility")).estimate) return json({ error: "nothing-to-approve" }, 409)
       const reqs = (await get("estimateRequests")) || {}
       if (reqs.approved) return json({ error: "already-approved" }, 409)
       const pending = Object.values((reqs.items || {}) as Record<string, any>).filter((x) => x && x.remove).length
@@ -1150,7 +1153,7 @@ export default async (req: Request, context: Context) => {
         const reg = await registry(); if (reg[id]) { reg[id] = { ...reg[id], phase: NEXT, updatedAt: now.toISOString() }; await store().setJSON("projects", reg) }
       }
       await touch("estimateRequests")
-      await noticeToOwner(context, `Estimate approved: ${typed}`, `${typed} (${me.email}) approved the design & estimate for "${meta.name || id}" on ${reqs.approved.stamp}${total ? ` (line items total $${total.toLocaleString("en-US")})` : ""}.\n\nThe project is now in Agreement & Selections. Next: send the build contract and collect the deposit. Once the deposit is paid, schedule the site survey to talk through the design (their design notes are on the Estimate page).\n\nSee it: ${SITE}/portal/admin-estimate.html?project=${id}`, me.email)
+      await noticeToOwner(context, `Estimate approved: ${typed}`, `${typed} (${me.email}) approved the design & estimate for "${meta.name || id}" on ${reqs.approved.stamp}${total ? ` (line items total $${total.toLocaleString("en-US")})` : ""}.\n\nThe project is now in Agreement & Selections. Next: send the build contract and collect the deposit. Once the deposit is paid, schedule the site survey to talk through the design (their design notes are on the Design page).\n\nSee it: ${SITE}/portal/admin-estimate.html?project=${id}`, me.email)
       return json({ ok: true, approved: reqs.approved, phase: NEXT })
     }
 

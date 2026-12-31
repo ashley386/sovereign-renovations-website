@@ -53,17 +53,38 @@
         </div>
     </main>
 
+    <script src="estimate-data.js"></script>
     <script>
     (function () {
         var rows = [
             ['selections', 'Selection boards', 'Preview on dashboard + full selections page'], ['board-layout', 'Cabinet layout', '', 1], ['board-cab-main', 'Main cabinets & uppers', '', 1], ['board-cab-green', 'Green section', '', 1], ['board-countertops', 'Countertops', '', 1], ['board-backsplash', 'Backsplash tile', '', 1], ['board-pulls', 'Cabinet pulls', '', 1], ['board-sink', 'Kitchen sink', '', 1], ['board-faucet', 'Kitchen faucet', '', 1],
-            ['estimate', 'Design & estimate', 'Its own page, shown once you share it'],
+            ['part:design', 'Design', 'Plans, elevations and renderings'],
+            ['part:estimate', 'Estimate', 'Prices, scope of work and approval'],
             ['dates', 'Key dates', ''], ['date-cab', 'Cabinet selections due · Nov 12', '', 1], ['date-tile', 'Tile selection appointment · Nov 18', '', 1], ['date-template', 'Countertop templating · Dec 3', '', 1], ['date-start', 'Construction start · TBD', '', 1],
             ['invoices', 'Invoices & payments', 'Synced from QuickBooks'], ['inv-1001', 'Invoice 1001 · Design deposit', '', 1], ['inv-1002', 'Invoice 1002 · Contract deposit', '', 1],
             ['contract', 'Contract', 'Shows once signed'],
             ['files', 'Project files', ''], ['file-plan', 'Kitchen Plan & Elevations', '', 1], ['file-estimate', 'Design Estimate', '', 1], ['file-render', '3D Concept Rendering', '', 1],
             ['message', 'Message us', 'Messages go to Ashley and Greg']
         ];
+        // Design and Estimate: the same "shared" setting as the button on each one's page, so what's off here never reaches the client.
+        var E = window.SREst, partRows = [];
+        function drawParts() { var est = E.load('est'), p = E.parts(est); partRows.forEach(function (x) {
+            x.input.checked = p[x.part]; x.input.disabled = !est; x.state.textContent = !est ? 'Nothing added yet' : p[x.part] ? 'Visible' : 'Hidden'; }); }
+        function partRow(row, input, state, part) {
+            partRows.push({ input: input, state: state, part: part });
+            input.addEventListener('change', function () {
+                var on = input.checked, P = window.SRPortal && window.SRPortal.mode === 'live' ? window.SRPortal : null;
+                partRows.forEach(function (x) { x.input.disabled = true; }); state.textContent = 'Saving\u2026';
+                // Start from the latest saved copy, so lines or plans changed on another computer aren't overwritten.
+                (P ? P.api('project/' + P.project).then(function (d) { return d.estimate; }) : Promise.resolve(E.load('est'))).then(function (est) {
+                    if (est) { E.setPart(est, part, on); est.updatedAt = new Date().toISOString(); E.save('est', est); }
+                    if (!P) drawParts();
+                }).catch(function () { drawParts(); state.textContent = 'Not saved. Try again.'; });
+            });
+        }
+        document.addEventListener('sr-portal-saved', function (e) { if (e.detail.key === 'sr-portal-estimate') drawParts(); });
+        document.addEventListener('sr-portal-save-failed', function (e) { if (e.detail.key === 'sr-portal-estimate') partRows.forEach(function (x) { x.input.disabled = false; x.state.textContent = 'Not saved. Reload and try again.'; }); });
+        document.addEventListener('sr-portal-ready', drawParts);
         var hidden = {};
         try { hidden = JSON.parse(localStorage.getItem('sr-portal-hidden') || '{}'); } catch (e) {}
         var box = document.getElementById('toggles');
@@ -75,13 +96,15 @@
                 '<div style="display:flex;align-items:center;gap:10px"><span class="ad-state">' + (on ? 'Visible' : 'Hidden') + '</span>' +
                 '<label class="ad-switch"><input type="checkbox"' + (on ? ' checked' : '') + ' aria-label="Show ' + r[1] + ' to client"><span></span></label></div>';
             var input = row.querySelector('input'), state = row.querySelector('.ad-state');
-            input.addEventListener('change', function () {
+            if (r[0].indexOf('part:') !== 0) input.addEventListener('change', function () {
                 if (input.checked) delete hidden[r[0]]; else hidden[r[0]] = true;
                 state.textContent = input.checked ? 'Visible' : 'Hidden';
                 try { localStorage.setItem('sr-portal-hidden', JSON.stringify(hidden)); } catch (e) {}
             });
+            if (r[0].indexOf('part:') === 0) partRow(row, input, state, r[0].slice(5));
             box.appendChild(row);
         });
+        drawParts();
     })();
     </script>
     <script type="module" src="auth.js"></script>
