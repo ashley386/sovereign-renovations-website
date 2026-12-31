@@ -48,3 +48,8 @@
 .ci-dl dd { overflow-wrap: anywhere; min-width: 0; }
 .ci-notes p { white-space: pre-line; overflow-wrap: anywhere; }
 .ci-dl[hidden], .ci-list[hidden], .ci-form [hidden], .portal .ab-card .ci-err[hidden], .ab-mini[hidden] { display: none; }
+.portal .ci-dl .ci-link { margin-left: 0; margin-right: 6px; }
+.ci-links li a { overflow-wrap: anywhere; min-width: 0; }
+.ci-links li span { text-align: right; flex: none; max-width: 45%; }
+#ci-activity-all { margin-top: 12px; }
+#ci-activity-all[hidden] { display: none; }

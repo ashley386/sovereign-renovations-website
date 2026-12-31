@@ -30,7 +30,7 @@
         </div>
     </header>
     <nav class="ap-sub"><div class="sr-wrap ap-sub-in"><a href="admin-home.html" class="ap-back">&larr; All projects</a><span class="ap-proj">Rusk Kitchen</span><a href="admin-project.html">Dashboard</a><a href="admin-client.html" class="on">Client info</a><a href="admin-estimate.html">Estimate</a><a href="admin-boards.html">Selections</a><a href="admin-dates.html">Key dates</a><a href="admin-invoices.html">Billing</a><a href="admin-files.html">Files</a><a href="admin-orders.html">Orders</a><a href="admin-contract.html">Contract</a><a href="admin-messages.html">Messages</a><a href="admin.html">What Janet sees</a></div></nav>
-    <div class="pt-demo">Preview mockup &middot; contact details and numbers are placeholders &middot; <b>never shown to the client</b></div>
+    <div class="pt-demo">Loading&hellip;</div>
 
     <div class="sr-wrap ab-head">
         <div><span class="sr-label">Internal &middot; only Ashley and Greg see this</span><h1 id="ci-name">Client info</h1><p class="ci-sub" id="ci-sub"></p></div>
@@ -50,15 +50,8 @@
         </section>
 
         <section class="ab-card">
-            <div class="ab-card-head"><h2>Project &amp; money</h2><span class="ci-src">From QuickBooks &amp; Cost Detail</span></div>
-            <dl class="ci-dl">
-                <dt>Estimate</dt><dd>$00,000 &middot; Oct 23 <a href="#" class="ci-link">Open in QuickBooks</a></dd>
-                <dt>Design deposit</dt><dd>$1,500 &middot; <span class="ci-tag ok">Paid</span></dd>
-                <dt>Contract deposit (25%)</dt><dd><span class="ci-tag">Not yet invoiced</span></dd>
-                <dt>Client upgrades so far</dt><dd><b>+$655</b> &middot; countertops, faucet</dd>
-                <dt>Target start</dt><dd>TBD &middot; selections due 7 weeks before</dd>
-                <dt>Margin check</dt><dd>See Summary tab <a href="#" class="ci-link">Cost Detail workbook</a></dd>
-            </dl>
+            <div class="ab-card-head"><h2>Project &amp; money</h2><span class="ci-src">From this project&rsquo;s estimate, billing and dates</span></div>
+            <dl class="ci-dl" id="ci-money"></dl>
         </section>
 
         <section class="ab-card">
@@ -67,14 +60,8 @@
         </section>
 
         <section class="ab-card">
-            <div class="ab-card-head"><h2>Files &amp; links</h2></div>
-            <ul class="ci-links">
-                <li><a href="#">Drive project folder</a><span>Plans, photos, receipts</span></li>
-                <li><a href="#">Cost Detail workbook</a><span>Google Sheets</span></li>
-                <li><a href="#">QuickBooks estimate</a><span>Rusk (kitchen)</span></li>
-                <li><a href="#">Plans v2 &middot; Oct 20</a><span>LayOut PDF</span></li>
-                <li><a href="#">Site survey &amp; Polycam scan</a><span>Drive</span></li>
-            </ul>
+            <div class="ab-card-head"><h2>Files &amp; links</h2><button class="ab-mini ghost ci-wait" type="button" id="ci-link-add" disabled>Add</button></div>
+            <ul class="ci-links" id="ci-links"></ul>
         </section>
 
         <section class="ab-card ci-wide" id="portal-access">
@@ -92,12 +79,8 @@
 
         <section class="ab-card ci-wide">
             <div class="ab-card-head"><h2>Activity</h2><span class="ci-src">Logged automatically from the portal</span></div>
-            <ul class="ci-activity">
-                <li><b>Oct 30, 2:31 PM</b> Janet chose <b>Countertops &middot; Option B</b> (Upgrade +$480)</li>
-                <li><b>Oct 30, 2:29 PM</b> Janet chose <b>Kitchen faucet &middot; Option B</b> (Upgrade +$175)</li>
-                <li><b>Oct 29, 7:12 PM</b> Janet suggested a link on <b>Backsplash tile</b></li>
-                <li><b>Oct 29, 6:58 PM</b> Janet viewed her dashboard</li>
-            </ul>
+            <ul class="ci-activity" id="ci-activity"></ul>
+            <button class="ab-mini ghost" type="button" id="ci-activity-all" hidden>Show all</button>
         </section>
 
     </main>

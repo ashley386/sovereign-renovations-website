@@ -301,27 +301,41 @@ async function recipients(project: string) {
   return Object.entries(clients).filter(([, c]) => c.project === project).map(([email, c]) => ({ email, name: c.name || "" }))
 }
 
+// What a client does in their portal, for the Activity box on the admin Client info page: project/{id}/activity = [{ at, who, text, board?, view? }].
+// Only admins are ever sent this section (it isn't in CLIENT_READ). A visit is logged once per half hour, not on every page they open.
+type Act = { text: string; board?: string; view?: boolean }
+async function logActivity(project: string, who: string, acts: Act[]) {
+  if (!acts.length) return
+  try {
+    const at = new Date().toISOString(), log = ((await store().get(`project/${project}/activity`, { type: "json" })) || []) as (Act & { at: string; who: string })[]
+    const fresh = acts.filter((a) => !a.view || !log.some((x) => x.view && x.who === who && Date.now() - +new Date(x.at) < 30 * 60_000))
+    if (fresh.length) await store().setJSON(`project/${project}/activity`, [...log, ...fresh.map((a) => ({ at, who, ...a }))].slice(-300))
+  } catch (e) { console.error("portal activity not saved", e) } // never get in the way of the client's page or save
+}
+
 async function clientChangeNotice(context: Context, id: string, section: string, before: any, after: any, me: { email: string; name: string }, get: (s: string) => Promise<any>) {
   const who = me.name || me.email
+  const bare = (l: string) => l.replace(/^- /, "")
   if (section === "choices") {
     const prev = before || {}, next = after || {}
     const raw = await get("boards")
     const boards = boardsForClient(raw) as { id: string; name: string; many?: boolean; options: { id: string; letter: string; name: string; upgrade: number }[] }[]
-    const lines: string[] = []
+    const lines: string[] = [], ids: string[] = []
     for (const b of boards) {
       if (b.many) { // several items, each with a quantity: list everything they have now, and what they took off
         const full = (raw as Board[]).find((x) => x.id === b.id) as Board, now = picksOf(full, next[b.id]), was = picksOf(full, prev[b.id])
         const list = (p: { o: Opt; qty: number }[]) => p.map((x) => `${x.qty} x ${x.o.name || "Option " + x.o.letter}`)
         if (list(now).join("|") === list(was).join("|")) continue
         const over = overFor(full, now), off = was.filter((w) => !now.some((n) => n.o.id === w.o.id)).map((w) => w.o.name || "Option " + w.o.letter)
-        lines.push(`- ${b.name}: ${now.length ? list(now).join(", ") : "nothing chosen now"}${over ? ` (upgrade +$${over.toLocaleString("en-US")}, approved as a change order)` : now.length ? " (included)" : ""}${off.length ? `. Took off: ${off.join(", ")}` : ""}`)
+        lines.push(`- ${b.name}: ${now.length ? list(now).join(", ") : "nothing chosen now"}${over ? ` (upgrade +$${over.toLocaleString("en-US")}, approved as a change order)` : now.length ? " (included)" : ""}${off.length ? `. Took off: ${off.join(", ")}` : ""}`); ids.push(b.id)
         continue
       }
       if (next[b.id] === undefined || next[b.id] === prev[b.id]) continue
       const o = b.options.find((x) => x.id === next[b.id]) || (typeof next[b.id] === "number" ? b.options[next[b.id]] : undefined)
       if (!o) continue
-      lines.push(`- ${b.name}: Option ${o.letter}, ${o.name}${o.upgrade ? ` (upgrade +$${o.upgrade.toLocaleString("en-US")}, approved as a change order)` : " (included)"}`)
+      lines.push(`- ${b.name}: Option ${o.letter}, ${o.name}${o.upgrade ? ` (upgrade +$${o.upgrade.toLocaleString("en-US")}, approved as a change order)` : " (included)"}`); ids.push(b.id)
     }
+    await logActivity(id, who, lines.map((l, i) => ({ text: `Chose ${bare(l)}`, board: ids[i] })))
     if (lines.length) await noticeToOwner(context, `${who} made a selection`, `${who} chose:\n${lines.join("\n")}\n\nSee the boards: ${SITE}/portal/admin-boards.html`, me.email)
   }
   if (section === "estimateRequests") {
@@ -341,6 +355,7 @@ async function clientChangeNotice(context: Context, id: string, section: string,
     if ((d1.change || "") !== (d0.change || "") && d1.change) lines.push(`- What feels off / what they'd change:\n  "${d1.change}"`)
     if ((d1.colors || "") !== (d0.colors || "") && d1.colors) lines.push(`- Colors to add or try: "${d1.colors}"`)
     if ((d1.explore || "") !== (d0.explore || "") && d1.explore) lines.push(`- To explore / another direction:\n  "${d1.explore}"`)
+    await logActivity(id, who, lines.map((l) => ({ text: `Design & estimate: ${bare(l)}` })))
     if (lines.length) await noticeToOwner(context, `${who} added notes on the design & estimate`, `${who} updated the design & estimate page:\n${lines.join("\n")}\n\nReview: ${SITE}/portal/admin-estimate.html?project=${id}`, me.email)
   }
   if (section === "clientFiles" || section === "clientDates") {
@@ -350,6 +365,7 @@ async function clientChangeNotice(context: Context, id: string, section: string,
     const lines = section === "clientFiles"
       ? added.map((f: any) => `- ${f.name}${f.note ? ` ("${f.note}")` : ""}${f.url ? ` ${SITE}${f.url}` : ""}`)
       : added.map((d: any) => `- ${d.what}: ${d.from}${d.to && d.to !== d.from ? " to " + d.to : ""}${d.note ? ` ("${d.note}")` : ""}`)
+    await logActivity(id, who, section === "clientFiles" ? added.map((f: any) => ({ text: `Uploaded ${f.name}` })) : lines.map((l) => ({ text: `Added a date to work around: ${bare(l)}` })))
     await noticeToOwner(context, section === "clientFiles" ? `${who} uploaded ${added.length === 1 ? "a file" : added.length + " files"}` : `${who} added a date to work around`, lines.join("\n"), me.email)
   }
 }
@@ -1082,6 +1098,7 @@ export default async (req: Request, context: Context) => {
         if (c && c.status !== "sent" && c.status !== "signed") delete doc.contract
         const est = doc.estimate as { status?: string } | undefined
         if (est && est.status !== "shared") delete doc.estimate
+        await logActivity(id, me.name || me.email, [{ text: "Opened the portal", view: true }])
       }
       return json(doc)
     }
