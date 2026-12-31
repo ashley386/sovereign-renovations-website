@@ -216,7 +216,7 @@ function htmlOf(text: string) {
   const btn = (label: string) => `<a href="$1" style="display:inline-block;background:#1e1a14;color:#ffffff;padding:13px 24px;text-decoration:none;font-family:Arial,sans-serif;font-size:13px;letter-spacing:.14em;text-transform:uppercase">${label}</a>`
   const body = escHtml(text)
     .replace(/^(https:\/\/\S+#setup=[a-f0-9]+)$/m, btn("Set up my portal"))
-    .replace(/^(https:\/\/\S+\/portal\/lead\.html\?k=[a-f0-9]+)$/m, btn("View your page"))
+    .replace(/^(https:\/\/\S+\/portal\/lead\.html\?k=[a-f0-9]+(?:&amp;preview=1)?)$/m, btn("View your page"))
     .replace(/(^|[\s>])(https:\/\/[^\s<"]+)/g, '$1<a href="$2" style="color:#8a6a3c">$2</a>').replace(/\n/g, "<br>")
   return `<div style="font-family:Georgia,serif;max-width:560px;margin:0 auto;color:#2b2620;font-size:16px;line-height:1.55">` +
     `<p style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#8a6a3c;margin:0 0 18px">Sovereign Renovations</p>${body}` +
@@ -233,6 +233,20 @@ async function sendEmail(to: string[], subject: string, text: string, replyTo?: 
   })
   const j = await r.json().catch(() => ({}))
   return r.ok ? { sent: true, id: (j as any).id } : { sent: false, reason: (j as any).message || `status-${r.status}` }
+}
+// An email to a client or lead. Once it's sent, Ashley and Greg (the admins) get their own copy, which the client can't see.
+// It's a separate email rather than a bcc because its links are changed: a lead's page opens as a preview, so our visits don't
+// count as the lead opening it, and a portal invite's private set-a-password link is left out.
+async function sendToClient(to: string[], subject: string, text: string, sender: string) {
+  const result = await sendEmail(to, subject, text, sender)
+  const team = admins().filter((a) => !to.some((t) => t.toLowerCase() === a))
+  if (result.sent && team.length) {
+    const safe = text.replace(/https:\/\/\S+#setup=[a-f0-9]+/g, "[their private link to set up the portal]")
+      .replace(/(\/portal\/lead\.html\?k=[a-f0-9]+)(?![a-f0-9&])/g, "$1&preview=1")
+    const copy = await sendEmail(team, `Copy: ${subject}`, `Copy of the email sent to ${to.join(", ")}:\n\n${safe}`, sender).catch(() => ({ sent: false }))
+    if (!copy.sent) console.log("client email sent, but the copy to the team failed")
+  }
+  return result
 }
 // Notice to Ashley about something the client did. Never blocks the client's save if email fails.
 async function noticeToOwner(context: Context, subject: string, text: string, clientEmail: string) {
@@ -840,7 +854,7 @@ export default async (req: Request, context: Context) => {
         const subj = String(subject || "").trim().slice(0, 200), body = String(text || "").trim().slice(0, 10000)
         if (!subj || !body) return json({ error: "subject-and-text-required" }, 400)
         if (!l.email) return json({ error: "no-email" }, 409)
-        const result = await sendEmail([l.email], subj, body, me.email)
+        const result = await sendToClient([l.email], subj, body, me.email)
         if (result.sent) {
           l.notes = [...(l.notes || []), { at: new Date().toISOString(), by: me.email, text: `Emailed: ${subj}` }]; l.emailedAt = new Date().toISOString()
           if (kind === "lead-ballpark" && ["new", "contacted", "consult", "owe"].includes(l.status)) setStatus(l, "ballpark")
@@ -980,7 +994,7 @@ export default async (req: Request, context: Context) => {
     await store().setJSON(`setup/${tk}`, { email, project, exp, by: me.email, at: new Date().toISOString() })
     const link = `${SITE}/portal/login.html#setup=${tk}`
     const first = (person.name || "").split(" ")[0] || "there"
-    const result = await sendEmail([email], subject, text.replace(/\{link\}/g, link).replace(/\{first\}/g, first), me.email)
+    const result = await sendToClient([email], subject, text.replace(/\{link\}/g, link).replace(/\{first\}/g, first), me.email)
     if (!result.sent) return json({ ok: false, ...result }, 502)
     const map = await clientsMap(); map[email] = { ...(map[email] || {}), project, name: person.name, invitedAt: new Date().toISOString(), invitedBy: me.email }
     await store().setJSON("clients", map)
@@ -1129,7 +1143,7 @@ export default async (req: Request, context: Context) => {
       if (!subj || !body) return json({ error: "subject-and-text-required" }, 400)
       const to = (await recipients(id)).map((r) => r.email)
       if (!to.length) return json({ error: "no-client-invited" }, 409)
-      const result = await sendEmail(to, subj, body, me.email)
+      const result = await sendToClient(to, subj, body, me.email)
       const log = ((await get("emailLog")) || []) as unknown[]
       log.push({ at: new Date().toISOString(), by: me.email, kind: String(kind || ""), to, subject: subj, ...result })
       await store().setJSON(`${key}/emailLog`, log.slice(-200))
