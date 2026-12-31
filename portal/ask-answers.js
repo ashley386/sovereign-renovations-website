@@ -137,8 +137,8 @@
     var m = /^\s*(\d+(?:\.\d+)?)\s*(?:'|ft\b\.?|feet\b)?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|''|in\b\.?|inches\b)?)?\s*$/i.exec(String(s).replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u201c\u201d\u2033]/g, '"'));
     return m && !/^\s*\d+(\.\d+)?\s*("|in)/i.test(String(s).replace(/[\u201d\u2033]/g, '"')) ? +m[1] + (m[2] ? +m[2] / 12 : 0) : 0;
   }
-  function roomArea(v) { var p = String(v).split(/\s*(?:x|\u00d7|by)\s*/i); if (p.length !== 2) return 0; var a = feet(p[0]), b = feet(p[1]); return a >= 3 && b >= 3 && a <= 40 && b <= 40 ? Math.round(a * b) : 0; }
-  function leadOf(p, c) { return c.leads.filter(function (l) { return l.project === p.id; })[0]; }
+  function roomArea(v) { var p = String(v).replace(/\s*\([^)]*\)\s*$/, '').replace(/,\s*[^,x]*\bceilings?\s*$/i, '').split(/\s*(?:x|\u00d7|by)\s*/i); if (p.length !== 2) return 0; var a = feet(p[0]), b = feet(p[1]); return a >= 3 && b >= 3 && a <= 40 && b <= 40 ? Math.round(a * b) : 0; }
+  function leadOf(p, c) { return p.lead || c.leads.filter(function (l) { return l.project === p.id; })[0]; }
   function formSizes(form, src) { // answers are "<room id>.<section>.<field>", or "<section>.<field>" on older visits
     var a = (form && form.answers) || {}, out = [];
     Object.keys(a).forEach(function (k) {
@@ -152,7 +152,7 @@
     var d = D(p), l = leadOf(p, c), x = (l && c.extra[l.id]) || {}, out = arr((d.info || {}).measures).map(function (m) { return { room: '', what: m.what, v: m.size, src: m.from ? 'Measurements, from ' + m.from : 'Measurements' }; });
     out = out.concat(formSizes(x.survey, 'site survey')); if (!x.survey || !out.length) out = out.concat(formSizes(x.consult, 'consult form, rough'));
     arr((d.estimate || {}).items).forEach(function (i) { if (i.removed) return; String(i.text || '').split(/\n/).concat(i.title || '').forEach(function (line) { if (AREA.test(line)) out.push({ room: '', what: 'Estimate, ' + (i.title || 'line'), v: '\u201c' + clip(line, 160) + '\u201d', src: 'estimate', text: line }); }); });
-    boards(p).forEach(function (b) { picked(p, b).forEach(function (k) { if (AREA.test(k.o.details || '') || (k.qty > 1 && /tile|floor|counter|backsplash|stone/i.test(b.name + ' ' + (b.group || '')))) out.push({ room: '', what: 'Selection, ' + b.name, v: AREA.test(k.o.details || '') ? clip(k.o.details, 120) : 'quantity ' + k.qty, src: AREA.test(k.o.details || '') ? 'selections' : 'selections, unit not saved', text: b.group }); }); });
+    boards(p).forEach(function (b) { if (AREA.test(b.note || '')) out.push({ room: '', what: 'Selection, ' + b.name, v: '\u201c' + clip(b.note, 160) + '\u201d', src: 'selection board note', text: b.group }); picked(p, b).forEach(function (k) { if (AREA.test(k.o.details || '') || (k.qty > 1 && /tile|floor|counter|backsplash|stone/i.test(b.name + ' ' + (b.group || '')))) out.push({ room: '', what: 'Selection, ' + b.name, v: AREA.test(k.o.details || '') ? clip(k.o.details, 120) : 'quantity ' + k.qty, src: AREA.test(k.o.details || '') ? 'selections' : 'selections, unit not saved', text: b.group }); }); });
     return out;
   }
   function sizeLine(m) { var v = m.v; if (/sq ft$/.test(m.what) && /^[\d,.]+$/.test(v)) return L([m.room, m.what.replace(/ sq ft$/, '')].filter(Boolean).join(', ') + ': ' + v + ' sq ft', 'from the ' + m.src); return L([m.room, m.what].filter(Boolean).join(', ') + ': ' + v, m.src === 'Measurements' || /^Measurements/.test(m.src) ? m.src : 'from the ' + m.src); }
@@ -308,11 +308,12 @@
       if (floor && !got.some(function (m) { return !/^selections/.test(m.src); })) { // no floor number: work it out from the room's size
         var rooms = ws.filter(function (w) { return !/^floor/.test(w); });
         all.filter(function (m) { return m.what === 'Room size' && roomArea(m.v) && (!rooms.length || hitsAll(text(m), rooms)); }).forEach(function (m) { lines.unshift(L((m.room ? m.room + ' floor' : 'Floor') + ': about ' + roomArea(m.v) + ' sq ft', 'worked out from the room size, ' + m.v + ', in the ' + m.src + '. It’s the whole room, before cabinets or a tub')); });
+        all.filter(function (m) { return m.what === 'Room size' && !roomArea(m.v) && got.indexOf(m) < 0 && (!rooms.length || hitsAll(text(m), rooms)); }).forEach(function (m) { lines.push(sizeLine(m)); }); // too wordy to multiply out: show it as written
       }
       if (lines.length) return G(p, lines, 'client', 'Client info');
       if (c.all) return null;
       var b = ws.length ? pickBy(boards(p), ws, function (x) { return boardText(p, x); }).filter(function (x) { return picked(p, x).length; }) : [];
-      return G(p, [L('No ' + (ws.length ? ws.join(' ') + ' ' : '') + (area ? 'square footage' : 'size') + ' saved for this job', 'Add it under Measurements on Client info, or in the site survey')].concat(b.map(function (x) { return pickLine(p, x); })), 'client', 'Client info');
+      return G(p, [L('No ' + (ws.length ? ws.join(' ') + ' ' : '') + (area ? 'square footage' : 'size') + ' saved for this job', p.lead ? 'Add it on the lead’s consult or site survey form' : 'Add it under Measurements on Client info, or in the site survey')].concat(b.map(function (x) { return pickLine(p, x); })), 'client', 'Client info');
     },
     files: function (p, c) {
       var d = D(p), f = arr(d.files).concat(arr((d.estimate || {}).plans).map(function (x) { return Object.assign({ folder: 'Plans' }, x); }), arr(d.clientFiles).map(function (x) { return Object.assign({ folder: 'From the client' }, x); }), arr((d.info || {}).links).map(function (x) { return { name: x.name, folder: x.note || 'Link' }; }));
@@ -478,7 +479,7 @@
     var open = data.projects.filter(function (p) { return !p.closed && !p.hidden && !p.hold; }), scope = named.length ? named : open, isAll = !named.length;
     if (isAll) { // "bathroom projects", "projects in construction"
       var type = /\bkitchens?\b/.test(s) ? 'kitchen' : /\bbath(room)?s?\b/.test(s) ? 'bath' : '', ph = /\bin construction\b|\bconstruction (projects|jobs|phase)\b/.test(s) ? /^\s*0?[5-9]/ : /\b(in|the) design\b|\bdesign (projects|jobs|phase)\b/.test(s) ? /^\s*0?[1-3]/ : null;
-      if (type) { scope = scope.filter(function (p) { return norm(p.name + ' ' + p.type).indexOf(type) >= 0; }); notes.push('Looking at ' + type + ' projects.'); }
+      if (type) { scope = scope.filter(function (p) { return norm(p.name + ' ' + p.type).indexOf(type) >= 0; }); if (!leads.length) notes.push('Looking at ' + type + ' projects.'); }
       if (ph) scope = scope.filter(function (p) { return ph.test(p.phase || ''); });
     }
 
@@ -497,7 +498,11 @@
     // Leads: asked about by name, or in general
     if (leads.length && (!named.length || isLeadQ)) {
       need = leads.slice(0, 5).filter(function (l) { return !base.extra[l.id] && (l.pageKey || l.consultForm || l.surveyForm); }).map(function (l) { return l.id; });
-      groups = leads.slice(0, 5).map(function (l) { return leadGroup(l, c); }); heard = 'Lead · ' + leads.slice(0, 5).map(function (l) { return l.name; }).join(', ');
+      groups = leads.slice(0, 5).map(function (l) {
+        if (!kind || kind[0] !== 'size') return leadGroup(l, c);
+        var g = A.size({ id: '', name: l.name, doc: {}, lead: l }, Object.assign({}, c, { all: false, topic: topicFor('size') })); // sizes from the lead's own consult and survey
+        return Object.assign(g, { title: l.name + ' (lead)', href: 'admin-lead.html?lead=' + encodeURIComponent(l.id), link: 'Lead page' });
+      }); heard = (kind && kind[0] === 'size' ? 'Measurements · ' : 'Lead · ') + leads.slice(0, 5).map(function (l) { return l.name; }).join(', ');
     } else if (isLeadQ && !named.length) {
       var ol = data.leads.filter(leadOpen);
       if (/\bconsult/.test(s)) ol = ol.filter(function (l) { return l.status === 'consult' || (l.consult && l.consult.slice(0, 10) >= t); }).sort(function (a, b) { return String(a.consult) < String(b.consult) ? -1 : 1; });
@@ -519,7 +524,7 @@
       }
     }
 
-    var topic = [], unknown = content.filter(function (w) { return w.length > 2 && !KINDS.some(function (k) { return KVOC[k[0]][w] || KVOC[k[0]][stem(w)]; }) && !GENERIC[w] && !/^\d+$/.test(w) && !inData(w); });
+    var topic = [], unknown = content.filter(function (w) { return w.length > 2 && !KINDS.some(function (k) { return KVOC[k[0]][w] || KVOC[k[0]][stem(w)]; }) && !GENERIC[w] && !/^\d+$/.test(w) && !(kind && kind[0] === 'size' && (FIX.indexOf(w) >= 0 || FIX.indexOf(stem(w)) >= 0)) && !inData(w); });
     if (unknown.length) notes.unshift('I don’t see “' + unknown.join(' ') + '” saved anywhere in the portal' + '.');
     var advice = /^(why|should|how (do|should|can|would|to))\b/.test(s);
 
