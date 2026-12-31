@@ -5,6 +5,7 @@
 // Uploaded files live in the store "portal-files": {project}/{fileId}.
 import { getUser, getIdentityConfig } from "@netlify/identity"
 import { getStore } from "@netlify/blobs"
+import nodemailer from "nodemailer"
 import type { Config, Context } from "@netlify/functions"
 
 // Sections a client may overwrite directly.
@@ -234,16 +235,31 @@ async function sendEmail(to: string[], subject: string, text: string, replyTo?: 
   const j = await r.json().catch(() => ({}))
   return r.ok ? { sent: true, id: (j as any).id } : { sent: false, reason: (j as any).message || `status-${r.status}` }
 }
+// Emails Ashley sends to clients go through her own Gmail once GMAIL_APP_PASSWORD (a Google app password for owner()) is set in
+// Netlify, so they come from her address and Gmail keeps them in her Sent box. Everyone else's, and all notices, use Resend.
+const usesGmail = (sender: string) => !!Netlify.env.get("GMAIL_APP_PASSWORD") && sender.toLowerCase() === owner().toLowerCase()
+async function sendGmail(to: string[], subject: string, text: string) {
+  const mailer = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, connectionTimeout: 6000, greetingTimeout: 6000, socketTimeout: 12000,
+    auth: { user: owner(), pass: (Netlify.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s/g, "") } })
+  // Sign in first: if that fails nothing has gone out, so it's safe to send the email the usual way instead.
+  try { await mailer.verify() } catch (e) { console.log("Gmail sign-in failed", String((e as any)?.code || "")); return null }
+  try {
+    const r = await mailer.sendMail({ from: { name: "Ashley Sovereign", address: owner() }, to, subject, text, html: htmlOf(text) })
+    return { sent: true, id: r.messageId, via: "gmail" }
+  } catch (e) { console.log("Gmail send failed", String((e as any)?.code || "")); return { sent: false, reason: "gmail-send-failed" } }
+}
 // An email to a client or lead. Once it's sent, Ashley and Greg (the admins) get their own copy, which the client can't see.
 // It's a separate email rather than a bcc because its links are changed: a lead's page opens as a preview, so our visits don't
 // count as the lead opening it, and a portal invite's private set-a-password link is left out.
 async function sendToClient(to: string[], subject: string, text: string, sender: string) {
-  const result = await sendEmail(to, subject, text, sender)
+  const gmail = usesGmail(sender) ? await sendGmail(to, subject, text) : null
+  const missed = usesGmail(sender) && !gmail
+  const result = gmail || await sendEmail(to, subject, text, sender)
   const team = admins().filter((a) => !to.some((t) => t.toLowerCase() === a))
   if (result.sent && team.length) {
     const safe = text.replace(/https:\/\/\S+#setup=[a-f0-9]+/g, "[their private link to set up the portal]")
       .replace(/(\/portal\/lead\.html\?k=[a-f0-9]+)(?![a-f0-9&])/g, "$1&preview=1")
-    const copy = await sendEmail(team, `Copy: ${subject}`, `Copy of the email sent to ${to.join(", ")}:\n\n${safe}`, sender).catch(() => ({ sent: false }))
+    const copy = await sendEmail(team, `Copy: ${subject}`, `Copy of the email sent to ${to.join(", ")}:${missed ? "\n(It went from the portal address because the website couldn't sign in to Ashley's Gmail, so it isn't in the Sent box. The app password may need replacing.)" : ""}\n\n${safe}`, sender).catch(() => ({ sent: false }))
     if (!copy.sent) console.log("client email sent, but the copy to the team failed")
   }
   return result
@@ -721,7 +737,7 @@ export default async (req: Request, context: Context) => {
         await noticeToOwner(context, `${me.name || me.email} signed in to the portal`, `${me.name || me.email} (${me.email}) just signed in to the ${pname} portal for the first time.`, me.email)
       }
     }
-    return json(me)
+    return json(me.role === "admin" ? { ...me, gmail: usesGmail(me.email) } : me)
   }
 
   // GET /api/portal/projects  (admin) -> every project set up in the portal, with each person's sign-in status
