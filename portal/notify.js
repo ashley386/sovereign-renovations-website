@@ -30,7 +30,7 @@
           (!to.length ? (o.noOne || '<p class="warn">The client hasn&rsquo;t been invited to the portal yet, so there&rsquo;s no one to email.</p>') : '') +
           (!info.emailReady ? '<p class="warn">Email isn&rsquo;t connected yet, so this can&rsquo;t be sent. Your change is still saved in the portal.</p>' : '') +
           '<div class="acts"><button class="sr-btn" type="button" id="ntf-send"' + (to.length && info.emailReady ? '' : ' disabled') + '>Send email</button><button class="sr-btn ghost" type="button" id="ntf-skip">Don&rsquo;t send</button><span id="ntf-msg"></span></div>' +
-          '<p class="fine">Sent from portal@sovereign-renovations.com. If they reply, it comes to your email. Ashley and Greg each get a copy.</p></div>';
+          '<p class="fine">' + (p.me && p.me.gmail ? 'Sent from your Gmail, so it also shows in your Sent box.' : 'Sent from portal@sovereign-renovations.com.') + ' If they reply, it comes to your email. Ashley and Greg each get a copy.</p></div>';
         document.body.appendChild(back);
         var close = function (r) { back.remove(); done(r); };
         back.querySelector('#ntf-skip').onclick = function () { close(false); };
