@@ -271,9 +271,9 @@
     var est = null, er = {}; try { est = JSON.parse(localStorage.getItem('sr-portal-estimate')); er = JSON.parse(localStorage.getItem('sr-portal-est-req')) || {}; } catch (e) {}
     var erItems = er.items || {}, asks = est && Array.isArray(est.items) ? est.items.filter(function (x) { return !x.removed && (erItems[x.id] || {}).remove; }).length : 0;
     var notes = Object.keys(erItems).filter(function (k) { return erItems[k] && erItems[k].note; }).length + (er.general ? 1 : 0);
-    set('lv-t-est', er.approved ? 'Approved by ' + esc(er.approved.name) + ' &middot; ' + esc(er.approved.stamp || '') : !est ? 'Not started' : est.status !== 'shared' ? 'Draft &middot; not shared yet' : (asks ? '<b>' + asks + ' take-off request' + (asks === 1 ? '' : 's') + '</b> &middot; ' : '') + (notes ? notes + ' note' + (notes === 1 ? '' : 's') + ' &middot; ' : '') + 'Waiting for approval');
+    set('lv-t-est', er.approved ? 'Approved by ' + esc(er.approved.name) + ' &middot; ' + esc(er.approved.stamp || '') : !est ? 'Not started' : !SREst.parts(est).estimate ? 'Draft &middot; not shared yet' : (asks ? '<b>' + asks + ' take-off request' + (asks === 1 ? '' : 's') + '</b> &middot; ' : '') + (notes ? notes + ' note' + (notes === 1 ? '' : 's') + ' &middot; ' : '') + 'Waiting for approval');
     var plans = est && Array.isArray(est.plans) ? est.plans.length : 0;
-    set('lv-t-design', (er.design && er.design.at ? '<b>Feedback from ' + esc(who) + '</b> &middot; ' : '') + (plans ? plans + ' plan' + (plans === 1 ? '' : 's') + ' &middot; ' + (est.status === 'shared' ? 'Shared' : 'Not shared yet') : 'No plans yet'));
+    set('lv-t-design', (er.design && er.design.at ? '<b>Feedback from ' + esc(who) + '</b> &middot; ' : '') + (plans ? plans + ' plan' + (plans === 1 ? '' : 's') + ' &middot; ' + (SREst.parts(est).design ? 'Shared' : 'Not shared yet') : 'No plans yet'));
     // Needs your attention
     var att = [];
     if (asks) att.push('<a href="admin-estimate.html"><b>' + asks + ' item' + (asks === 1 ? '' : 's') + '</b> ' + esc(who) + ' asked to take off the estimate</a>');

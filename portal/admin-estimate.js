@@ -1,7 +1,7 @@
 /* Admin: the Design page (admin-design.html) and the Estimate page (admin-estimate.html). Together they build what the client sees on
    estimate.html. Both edit the same saved record, so each page only draws and changes its own part:
    estimate link/PDF, design plans, the scope lines with prices, and handles the client's take-off requests and notes.
-   Saves as you go. The page stays hidden from the client until "Share with client". */
+   Saves as you go. Each part stays hidden from the client until it is shared here or switched on in What the client sees. */
 (function () {
   var E = window.SREst, esc = E.esc, money = E.money;
   var DESIGN = !$('ae-items'); // the Design page has the plans and design feedback; the Estimate page has everything else
@@ -57,18 +57,13 @@
   }
 
   function status() {
-    var a = req.approved, shared = est.status === 'shared';
-    if (DESIGN) {
-      $('ae-status').innerHTML = '<span class="es-pill' + (shared ? ' ok' : '') + '">' + (shared ? 'Shared with ' + esc(client()) : 'Draft &middot; ' + esc(client()) + ' can&rsquo;t see it yet') + '</span>' +
-        '<a class="ae-mini" href="estimate.html" target="_blank" rel="noopener">Preview</a><span class="ae-saved" id="ae-saved"></span>' +
-        (shared ? '' : '<span class="ae-saved">' + esc(client()) + ' gets the design and estimate together when you share from the <a href="admin-estimate.html" style="color:inherit">Estimate page</a>.</span>');
-      if (window.SRProjectRename) window.SRProjectRename(); // keep the project on the link above
-      return;
-    }
-    $('ae-status').innerHTML = (a ? '<span class="es-pill ok">Approved by ' + esc(a.name) + ' &middot; ' + esc(a.stamp || '') + '</span><button type="button" class="ae-mini" id="ae-clear">Clear approval</button>'
-      : '<span class="es-pill' + (shared ? ' ok' : '') + '">' + (shared ? 'Shared with ' + esc(client()) : 'Draft &middot; ' + esc(client()) + ' can&rsquo;t see it yet') + '</span>' +
-        (shared ? '<button type="button" class="ae-mini" id="ae-unshare">Back to draft</button>' : '<button type="button" class="ae-mini dark" id="ae-share">Share with ' + esc(client()) + '</button>')) +
-      '<a class="ae-mini" href="estimate.html" target="_blank" rel="noopener">Preview</a><span class="ae-saved" id="ae-saved"></span>';
+    var a = req.approved, p = E.parts(est), part = DESIGN ? 'design' : 'estimate', other = DESIGN ? 'estimate' : 'design', shared = p[part];
+    $('ae-status').innerHTML = (a && !DESIGN ? '<span class="es-pill ok">Approved by ' + esc(a.name) + ' &middot; ' + esc(a.stamp || '') + '</span><button type="button" class="ae-mini" id="ae-clear">Clear approval</button>' : '') +
+      (a && !DESIGN && shared ? '' : '<span class="es-pill' + (shared ? ' ok' : '') + '">' + (shared ? 'Shared with ' + esc(client()) : (a && !DESIGN ? 'Hidden' : 'Draft') + ' &middot; ' + esc(client()) + ' can&rsquo;t see it') + '</span>' +
+        (shared ? '<button type="button" class="ae-mini" id="ae-unshare">Back to draft</button>' : '<button type="button" class="ae-mini dark" id="ae-share">Share ' + part + ' with ' + esc(client()) + '</button>')) +
+      '<a class="ae-mini" href="estimate.html" target="_blank" rel="noopener">Preview</a><span class="ae-saved" id="ae-saved"></span>' +
+      '<span class="ae-saved">' + esc(client()) + (p[other] ? ' can' : ' can&rsquo;t') + ' see the <a href="admin-' + other + '.html" style="color:inherit">' + other + '</a>.</span>';
+    if (window.SRProjectRename) window.SRProjectRename(); // keep the project on the link above
   }
 
   function requests() {
@@ -155,18 +150,21 @@
     if (t.dataset.cover != null) { est.cover = est.plans[+t.dataset.cover].id; save(true); files(); }
     if (t.dataset.rmfile) { if (t.dataset.rmfile === 'pdf') est.pdf = null; else est.plans.splice(+t.dataset.i, 1); save(true); files(); }
     if (t.id === 'ae-share') share();
-    if (t.id === 'ae-unshare') { est.status = 'draft'; save(true); status(); }
+    if (t.id === 'ae-unshare') { E.setPart(est, DESIGN ? 'design' : 'estimate', false); save(true); status(); }
     if (t.id === 'ae-clear' && window.confirm('Clear ' + client() + '’s approval? Do this if you revised the estimate and need them to approve it again. (The project phase stays where it is.)')) {
       changeReq(function (q) { q.resetApproval = true; delete q.approved; });
     }
   });
   function confirmDel(b) { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = 'Delete?'; setTimeout(function () { delete b.dataset.sure; b.innerHTML = '&times;'; }, 3000); return false; }
   function share() {
-    est.status = 'shared'; save(true); status();
+    E.setPart(est, DESIGN ? 'design' : 'estimate', true); save(true); status();
+    var p = E.parts(est), both = p.design && p.estimate;
     if (P() && window.SRNotify) {
       var me = (P().me && (P().me.name || P().me.email) || 'Ashley').split(/[\s@]/)[0]; me = me.charAt(0).toUpperCase() + me.slice(1);
-      window.SRNotify.open({ kind: 'estimate', label: 'Let ' + client() + ' know', subject: 'Your design & estimate are ready',
-        text: 'Hi {first},\n\nYour design and estimate are ready in your client portal. You can look over the plans, see everything the estimate includes, leave notes, and let us know if you’d like anything taken off:\n\nhttps://sovereign-renovations.com/portal/estimate.html\n\nWhen it all looks right, you can approve it there, and we’ll send your build contract.\n\nThanks,\n' + me });
+      window.SRNotify.open({ kind: 'estimate', label: 'Let ' + client() + ' know', subject: both ? 'Your design & estimate are ready' : DESIGN ? 'Your design is ready' : 'Your estimate is ready',
+        text: DESIGN && !both ? 'Hi {first},\n\nYour design is ready in your client portal. Look over the plans and tell us what you love and what you’d change:\n\nhttps://sovereign-renovations.com/portal/estimate.html\n\nThanks,\n' + me
+          : !both ? 'Hi {first},\n\nYour estimate is ready in your client portal. You can see everything it includes, leave notes, and let us know if you’d like anything taken off:\n\nhttps://sovereign-renovations.com/portal/estimate.html\n\nWhen it all looks right, you can approve it there, and we’ll send your build contract.\n\nThanks,\n' + me
+          : 'Hi {first},\n\nYour design and estimate are ready in your client portal. You can look over the plans, see everything the estimate includes, leave notes, and let us know if you’d like anything taken off:\n\nhttps://sovereign-renovations.com/portal/estimate.html\n\nWhen it all looks right, you can approve it there, and we’ll send your build contract.\n\nThanks,\n' + me });
     }
   }
   on('ae-qb', 'input', function () { est.qbLink = this.value.trim(); save(); });

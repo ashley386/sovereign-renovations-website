@@ -4,7 +4,7 @@
 (function () {
   var E = window.SREst, esc = E.esc, money = E.money;
   var main = document.getElementById('es-main'), state = document.getElementById('es-state');
-  var live = false, est = null, req = null, openNote = null, demo = null, editDesign = false;
+  var live = false, est = null, req = null, openNote = null, demo = null, editDesign = false, show = { design: true, estimate: true };
 
   function P() { var p = window.SRPortal; return p && p.mode === 'live' ? p : null; }
   function reqs() { req = E.load('req') || {}; if (!req.items || typeof req.items !== 'object') req.items = {}; return req; }
@@ -12,11 +12,19 @@
   function pending() { return est.items.filter(function (x) { return !x.heading && !x.removed && (req.items[x.id] || {}).remove; }); }
 
   function head() {
-    var a = req.approved;
+    var a = req.approved, h1 = document.querySelector('.pt-hero h1'), lab = document.querySelector('.pt-hero .sr-label'), intro = document.getElementById('es-intro');
+    if (show.design !== show.estimate) {
+      var one = show.design ? 'design' : 'estimate';
+      h1.textContent = 'Your ' + one; document.title = document.title.replace(/^[^|]*/, one.charAt(0).toUpperCase() + one.slice(1) + ' ');
+      lab.textContent = lab.textContent.replace(/Design & estimate/, one.charAt(0).toUpperCase() + one.slice(1));
+      intro.textContent = show.design ? 'Here\u2019s your design. Look it over and tell us what you love and what you\u2019d change.'
+        : 'Here\u2019s what your estimate includes. Look it over, leave a note on anything, and let us know if you\u2019d like something taken off. When it looks right, approve your estimate. Next comes your build contract and deposit, and then we\u2019ll set up your site survey.';
+    }
+    if (!show.estimate) { state.innerHTML = '<span class="es-pill' + (req.design && req.design.at ? ' ok">Feedback sent' : '">Ready for your review') + '</span>'; return; }
     state.innerHTML = a ? '<span class="es-pill ok">Approved ' + esc(a.stamp || '') + '</span>'
       : pending().length ? '<span class="es-pill">Waiting on Ashley to update your estimate</span>'
       : '<span class="es-pill">Ready for your review</span>';
-    if (est.intro) document.getElementById('es-intro').textContent = est.intro;
+    if (est.intro) intro.textContent = est.intro;
   }
 
   function estimateCard() {
@@ -74,7 +82,7 @@
   function notesCard() {
     if (req.approved) return req.general ? '<section class="pt-card es-card"><span class="sr-label">Your notes</span><p class="es-mynote">' + esc(req.general) + '</p></section>' : '';
     return '<section class="pt-card es-card" data-sec="estimate-notes"><span class="sr-label">Notes</span><h2>Anything else?</h2>' +
-      '<form id="es-general"><textarea name="t" rows="4" placeholder="Questions, changes, or anything you&rsquo;d like us to know about the design or estimate">' + esc(req.general || '') + '</textarea>' +
+      '<form id="es-general"><textarea name="t" rows="4" placeholder="Questions, changes, or anything you&rsquo;d like us to know about the ' + (show.design ? 'design or ' : '') + 'estimate">' + esc(req.general || '') + '</textarea>' +
       '<div class="es-btns"><button class="sr-btn" type="submit">Send note to Ashley</button><span class="es-ok" id="es-gen-ok"></span></div></form></section>';
   }
 
@@ -84,7 +92,7 @@
   function approveCard() {
     var a = req.approved, ask = pending(), tot = E.priced(est.items);
     if (a) return '<section class="pt-card es-card es-approve done" data-sec="estimate-approve"><span class="sr-label">Estimate approved</span><h2>Thank you, ' + esc(a.name.split(' ')[0]) + '!</h2>' +
-      '<p>You approved your estimate on ' + esc(a.stamp || '') + (a.total ? ' (' + money(a.total) + ')' : '') + '. Next is your build contract and deposit. Once your deposit is paid, we&rsquo;ll set up your site survey and talk through your design. In the meantime, tell us how the design feels so far.</p>' + steps(1) + '</section>';
+      '<p>You approved your estimate on ' + esc(a.stamp || '') + (a.total ? ' (' + money(a.total) + ')' : '') + '. Next is your build contract and deposit. Once your deposit is paid, we&rsquo;ll set up your site survey and talk through your design.' + (show.design ? ' In the meantime, tell us how the design feels so far.' : '') + '</p>' + steps(1) + '</section>';
     return '<section class="pt-card es-card es-approve" data-sec="estimate-approve"><span class="sr-label">Ready to move forward?</span><h2>Approve your estimate</h2>' +
       (ask.length ? '<p class="es-hold">You&rsquo;ve asked to take ' + ask.length + ' item' + (ask.length === 1 ? '' : 's') + ' off. Ashley will update your estimate first, and then you can approve it here.</p>'
         : '<p>When the estimate looks right, approve it here. Next we&rsquo;ll send your build contract and deposit. Once your deposit is paid, we&rsquo;ll set up your site survey and start fleshing out your design together.</p>' + steps(0) +
@@ -115,13 +123,15 @@
   function render() {
     est = E.load('est'); reqs();
     if (!est && !live) est = demo || (demo = E.sample());
-    if (!est || est.status !== 'shared') {
+    show = E.parts(est);
+    if (!show.design && !show.estimate) {
       state.innerHTML = ''; main.innerHTML = '<section class="pt-card es-card"><span class="sr-label">Coming soon</span><h2>We&rsquo;re working on your design</h2><p>Your plans and estimate will show up here as soon as they&rsquo;re ready. We&rsquo;ll let you know.</p><a href="index.html" class="pt-dl">Back to dashboard</a></section>';
       return;
     }
     est.items = Array.isArray(est.items) ? est.items : [];
     head();
-    main.innerHTML = '<div class="es-top es-top-design">' + plansCard() + estimateCard() + '</div>' + scopeCard() + '<div class="es-top">' + (req.approved ? approveCard() + designCard() : notesCard() + approveCard()) + '</div>';
+    if (!show.estimate) main.innerHTML = plansCard() + designCard();
+    else main.innerHTML = (show.design ? '<div class="es-top es-top-design">' + plansCard() + estimateCard() + '</div>' : estimateCard()) + scopeCard() + '<div class="es-top">' + (req.approved ? approveCard() + (show.design ? designCard() : '') : notesCard() + approveCard()) + '</div>';
     var hid = {}; try { hid = JSON.parse(localStorage.getItem('sr-portal-hidden') || '{}'); } catch (e) {}
     main.querySelectorAll('[data-sec]').forEach(function (s) { if (hid[s.dataset.sec]) s.style.display = 'none'; });
     E.drawPdfs(main);

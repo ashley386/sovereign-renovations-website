@@ -1,6 +1,6 @@
 /* Shared by the Design & Estimate pages (client: estimate.html, admin: admin-estimate.html).
    estimate (sr-portal-estimate, admin writes):
-     { status: 'draft'|'shared', intro, qbLink, pdf: {name,url}|null, plans: [{id,name,url,type,note}],
+     { status: 'draft'|'shared' (the estimate), designStatus: 'draft'|'shared' (the plans; not set on older projects), intro, qbLink, pdf: {name,url}|null, plans: [{id,name,url,type,note}],
        items: [{id, text, price|null, removed}], updatedAt }
    estimateRequests (sr-portal-est-req, client writes; Ashley approves or keeps):
      { items: { [itemId]: { remove, note, at, declined } }, general, approved: {name, at, stamp, total} }   approved is set by the server only */
@@ -14,6 +14,21 @@
   function isImg(f) { return /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp|heic)$/i.test(f.name || ''); }
   function label(x) { return x.title || String(x.text || '').split('\n')[0]; }
   function priced(items) { return (items || []).filter(function (x) { return !x.removed && !x.heading; }).reduce(function (s, x) { return s + (Number(x.price) || 0); }, 0); }
+
+  // Which parts the client sees. Older projects have no designStatus: "shared" meant both, and the old "Design & estimate" switch hid both.
+  // Same rules as partsShown() on the server (netlify/lib/estimate-parts.mts), which leaves hidden parts out of the client's copy.
+  function hiddenMap() { try { return JSON.parse(localStorage.getItem('sr-portal-hidden')) || {}; } catch (e) { return {}; } }
+  function parts(est) {
+    var on = !!est && est.status === 'shared';
+    if (est && est.designStatus) return { design: est.designStatus === 'shared', estimate: on };
+    on = on && !hiddenMap().estimate;
+    return { design: on, estimate: on };
+  }
+  // Show or hide one part and leave the other as the client sees it now. The caller saves the record.
+  function setPart(est, part, on) {
+    var p = parts(est); p[part] = !!on;
+    est.designStatus = p.design ? 'shared' : 'draft'; est.status = p.estimate ? 'shared' : 'draft';
+  }
 
   // Starting scope lists by project type (same wording as the lead pages)
   var TPL = {
@@ -37,12 +52,25 @@
     var live = window.SRPortal && window.SRPortal.mode === 'live';
     var est = load('est') || (live ? null : sample()), req = load('req') || {}, items = (est && est.items) || [];
     var c = document.getElementById('es-dash-count'), b = document.getElementById('es-dash-btn');
-    if (!est || est.status !== 'shared') { t.innerHTML = 'Your plans and estimate will show up here as soon as they&rsquo;re ready.'; c.textContent = ''; b.innerHTML = ''; return; }
+    var p = parts(est), card = document.getElementById('estimate');
+    if (card && hiddenMap().estimate && !(est && est.designStatus)) card.style.display = 'none'; // hidden with the old combined switch
+    if (!p.design && !p.estimate) { t.innerHTML = 'Your plans and estimate will show up here as soon as they&rsquo;re ready.'; c.textContent = ''; b.innerHTML = ''; return; }
+    if (p.design !== p.estimate && card) {
+      card.querySelector('.sr-label').textContent = p.design ? 'Design' : 'Estimate';
+      card.querySelector('h2').textContent = p.design ? 'Your design' : 'Your estimate';
+    }
+    if (!p.estimate) {
+      var fb = req.design && req.design.at;
+      c.innerHTML = fb ? 'Feedback sent' : '<b>Ready for your review</b>';
+      t.innerHTML = 'Your design is ready. Look over the plans and tell us what you think.';
+      b.innerHTML = '<a href="estimate.html" class="sr-btn">' + (fb ? 'View design' : 'Review your design') + '</a>';
+      return;
+    }
     var tot = priced(items), asks = items.filter(function (x) { return !x.removed && ((req.items || {})[x.id] || {}).remove; }).length;
     c.innerHTML = req.approved ? 'Approved' : asks ? 'Waiting on Ashley' : '<b>Ready for your review</b>';
-    t.innerHTML = req.approved ? 'You approved your estimate' + (req.approved.total ? ' (' + money(req.approved.total) + ')' : '') + '. Next up: your build contract and deposit, then your site survey to talk through the design.' + (req.design && req.design.at ? '' : ' Add your design notes so we&rsquo;re ready.')
-      : 'Your plans' + (tot ? ' and estimate (' + money(tot) + ')' : ' and estimate') + ' are ready. Look them over, leave notes, take anything off you don&rsquo;t want, and approve your estimate when it looks right.';
-    b.innerHTML = '<a href="estimate.html" class="sr-btn">' + (req.approved ? (req.design && req.design.at ? 'View design &amp; estimate' : 'Add design notes') : 'Review &amp; approve') + '</a>';
+    t.innerHTML = req.approved ? 'You approved your estimate' + (req.approved.total ? ' (' + money(req.approved.total) + ')' : '') + '. Next up: your build contract and deposit, then your site survey to talk through the design.' + (!p.design || (req.design && req.design.at) ? '' : ' Add your design notes so we&rsquo;re ready.')
+      : (p.design ? 'Your plans and estimate' + (tot ? ' (' + money(tot) + ')' : '') + ' are ready. Look them over,' : 'Your estimate' + (tot ? ' (' + money(tot) + ')' : '') + ' is ready. Look it over,') + ' leave notes, take anything off you don&rsquo;t want, and approve your estimate when it looks right.';
+    b.innerHTML = '<a href="estimate.html" class="sr-btn">' + (req.approved ? (!p.design ? 'View estimate' : req.design && req.design.at ? 'View design &amp; estimate' : 'Add design notes') : 'Review &amp; approve') + '</a>';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dash); else dash();
   document.addEventListener('sr-portal-ready', dash);
@@ -73,5 +101,5 @@
   function drawPdfs(root) {
     (root || document).querySelectorAll('[data-pdf]:not(.drawn)').forEach(function (b) { pdfFirstPage(b.getAttribute('data-pdf'), b, b.clientWidth || 400); });
   }
-  window.SREst = { load: load, save: save, uid: uid, money: money, esc: esc, isImg: isImg, priced: priced, TPL: TPL, fromTpl: fromTpl, sample: sample, label: label, coverOf: coverOf, isPdf: isPdf, drawPdfs: drawPdfs };
+  window.SREst = { parts: parts, setPart: setPart, load: load, save: save, uid: uid, money: money, esc: esc, isImg: isImg, priced: priced, TPL: TPL, fromTpl: fromTpl, sample: sample, label: label, coverOf: coverOf, isPdf: isPdf, drawPdfs: drawPdfs };
 })();
