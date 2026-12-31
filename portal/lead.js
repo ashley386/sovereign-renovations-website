@@ -20,6 +20,12 @@
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || 'error'), { status: r.status }); return j; }); });
   }
 
+  // Lets Ashley and Greg see which buttons were used (Activity on the lead). Never in a preview or draft, and never in the way of the click.
+  function track(kind) {
+    if (PREVIEW || DRAFT) return;
+    try { api('/track', { method: 'POST', keepalive: true, body: JSON.stringify({ kind: kind }) }).catch(function () {}); } catch (e) {}
+  }
+
   function missing(text) {
     document.querySelector('.ld-hero .sr-wrap').innerHTML = '<span class="sr-label">Sovereign Renovations</span><h1>' + text + '</h1><p>Call or text us and we&rsquo;ll get you the right link: Greg &middot; <a href="tel:+19198889594">919-888-9594</a>, Ashley &middot; <a href="tel:+16108831787">610-883-1787</a>.</p>';
     var m = document.querySelector('.ld-main'); if (m) m.hidden = true;
@@ -115,7 +121,7 @@
     var a = D.agreement, when = new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     $('decide').innerHTML = (SCHED ? '<h2>You\u2019re on the schedule!</h2><p>Agreement signed ' : '<h2>Design &amp; estimate is underway!</h2><p>Design agreement signed ') + when + ' by ' + esc(a.name) + '.</p>' +
       (D.paid ? '<p><b>Deposit received.</b> Thank you! Watch your email for your client portal invite.</p>'
-        : (D.payUrl ? '<p>Next, pay your ' + money(D.deposit) + (SCHED ? '' : ' design') + ' deposit through QuickBooks.</p><a class="sr-btn gold ld-yes" href="' + esc(D.payUrl) + '" target="_blank" rel="noopener">Pay ' + (SCHED ? '' : 'design ') + 'deposit &rarr;</a>'
+        : (D.payUrl ? '<p>Next, pay your ' + money(D.deposit) + (SCHED ? '' : ' design') + ' deposit through QuickBooks.</p><a class="sr-btn gold ld-yes" data-pay href="' + esc(D.payUrl) + '" target="_blank" rel="noopener">Pay ' + (SCHED ? '' : 'design ') + 'deposit &rarr;</a>'
           : '<p>We&rsquo;ll email you the invoice for your ' + money(D.deposit) + (SCHED ? '' : ' design') + ' deposit.</p>')) +
       '<div class="ld-call"><span>Questions?</span><a href="tel:+19198889594">Greg &middot; 919-888-9594</a><a href="tel:+16108831787">Ashley &middot; 610-883-1787</a></div>';
     document.querySelectorAll('.ph').forEach(function (p, i) { p.className = 'ph' + (i < 2 ? ' done' : i === 2 ? ' now' : ''); });
@@ -130,7 +136,8 @@
     document.querySelectorAll('#m-yes [data-step]').forEach(function (s) { s.hidden = s.dataset.step !== String(n); });
     document.querySelectorAll('#m-yes .ld-steps li').forEach(function (l) { l.classList.toggle('on', +l.dataset.s <= n); });
   }
-  $('ld-yes').addEventListener('click', function () { step(1); open('m-yes'); });
+  $('ld-walk').addEventListener('click', function () { track('walk'); });
+  $('ld-yes').addEventListener('click', function () { track('yes'); step(1); open('m-yes'); });
   var name = $('ld-name'), ok = $('ld-ok'), sign = $('ld-sign');
   function upd() { $('ld-sig').textContent = name.value || ' '; sign.disabled = !(name.value.trim().length > 2 && ok.checked); }
   name.oninput = upd; ok.onchange = upd;
@@ -144,8 +151,10 @@
   // Step 2: pay through QuickBooks (or wait for the invoice)
   var pay = $('ld-pay');
   document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-pay]')) { track('pay'); return; }
     if (e.target !== pay) return;
     if (!D || !D.payUrl) { e.preventDefault(); step(3); return; }
+    track('pay');
     setTimeout(function () { step(3); }, 400); // the invoice opens in a new tab; this page moves on to the thank-you
   });
   var mo = new MutationObserver(function () {

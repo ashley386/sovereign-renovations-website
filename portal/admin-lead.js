@@ -13,7 +13,7 @@
     'Laundry room': { scope: ['Removal of existing cabinets, counters and finishes', 'New cabinets and storage', 'New countertop and sink', 'Tile or LVP flooring', 'New lighting', 'Repaint walls and trim', 'Personalized design: in-home consultation, design board, 3D renderings and an easy online selection process'],
       factors: ['Cabinets: Cabinet line, storage and hanging space', 'Surfaces: Countertop, backsplash and flooring', 'Finishes: Sink, faucet, lighting and hardware'] }
   };
-  var f = $('le-form'), lead = null, page = {}, link = '', concept = '', draft = null, draftLink = '';
+  var f = $('le-form'), lead = null, page = {}, link = '', concept = '', draft = null, draftLink = '', track = [];
 
   function P() { return window.SRPortal && window.SRPortal.mode === 'live' ? window.SRPortal : null; }
   function api(path, o) { return P().api(path, o); }
@@ -153,11 +153,25 @@
     $('le-acts').innerHTML = acts;
     if ($('le-paid')) $('le-paid').onclick = function () { setStatus('paid'); };
     $('le-note').onclick = function () { var n = prompt('Note about ' + name + ':'); if (n && n.trim()) save({ note: n.trim() }); };
-    $('le-activity').innerHTML = (l.notes || []).slice().reverse().map(function (n) { return '<li>' + esc(n.text) + '<span>' + (n.by === 'lead' ? 'From ' + esc((l.name || 'them').split(' ')[0]) : esc((n.by || '').split('@')[0])) + ' &middot; ' + when(n.at) + '</span></li>'; }).join('') || '<li class="ci-src">Nothing yet.</li>';
+    drawActivity();
     var has = !!l.pageKey; link = has ? location.origin + '/portal/lead.html?k=' + l.pageKey : '';
     $('le-nolink').hidden = has; $('le-send').hidden = !has; $('le-link').value = link;
     $('le-preview').hidden = !has; if (has) $('le-preview').href = link + '&preview=1';
     $('le-asclient-top').hidden = !has;
+  }
+  // Activity: notes, emails and messages, plus what they did on their page (visits and button clicks), newest first.
+  var DID = { view: 'Opened their page', walk: 'Opened the 3D walkthrough', yes: 'Clicked \u201cYes\u201d to get started', pay: 'Clicked the pay button' };
+  function drawActivity() {
+    var l = lead, name = esc((l.name || 'them').split(' ')[0]);
+    var visits = track.filter(function (t) { return DID[t.kind]; }).map(function (t) { return { at: t.at, text: DID[t.kind], by: 'page' }; });
+    // Visits from before each one was logged: only the first and the latest were saved.
+    var since = track.reduce(function (m, t) { return t.kind === 'view' && (!m || t.at < m) ? t.at : m; }, '');
+    [l.viewedAt, l.lastViewedAt].forEach(function (at, i, a) { if (at && (!since || at < since) && a.indexOf(at) === i) visits.push({ at: at, text: DID.view, by: 'page' }); });
+    var all = (l.notes || []).concat(visits).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+    $('le-activity').innerHTML = all.map(function (n) {
+      var from = n.by === 'page' ? name : n.by === 'lead' ? 'From ' + name : esc((n.by || '').split('@')[0]);
+      return '<li>' + esc(n.text) + '<span>' + from + ' &middot; ' + when(n.at) + '</span></li>';
+    }).join('') || '<li class="ci-src">Nothing yet.</li>';
   }
   function setupHref(l) {
     return 'admin-setup.html?name=' + encodeURIComponent((l.name || '') + (page && page.type ? ' ' + page.type : '')) + '&type=' + encodeURIComponent(page && page.type ? (/bath|powder/i.test(page.type) ? 'Bathroom' : /laundry|mud/i.test(page.type) ? 'Laundry' : /wall/i.test(page.type) ? 'Feature wall' : /multiple/i.test(page.type) ? 'A la carte' : 'Kitchen') : '') + '&lead=' + encodeURIComponent(l.id) +
@@ -187,13 +201,13 @@
       subject: ballpark ? 'Your ' + room() + ' concept and ballpark' : 'Your ' + room() + ' consultation with Sovereign Renovations',
       text: ballpark ? 'Hi ' + first() + ',\n\nIt was great meeting you! Your ' + room() + ' concept and ballpark are ready. You can see everything here:\n\n' + link + '\n\nWhen you’re ready to start design & estimate, it’s one click from that page. Questions? Just reply or give us a call.\n\nLooking forward to hearing from you!\n\nThanks,\n' + me()
         : 'Hi ' + first() + ',\n\nThanks for reaching out to Sovereign Renovations! We put together a page for your ' + room() + ' consultation with the details and what to expect:\n\n' + link + '\n\nWe’re looking forward to meeting you.\n\n' + me() })
-      .then(function (sent) { if (sent) api('leads/' + encodeURIComponent(ID) + '/page').then(function (r) { lead = r.lead; drawLead(); }); });
+      .then(function (sent) { if (sent) api('leads/' + encodeURIComponent(ID) + '/page').then(function (r) { lead = r.lead; track = r.track || track; drawLead(); }); });
   };
 
   function start() {
     if (!P()) { document.querySelector('.ap-main').innerHTML = '<p class="ap-empty">Sign in to edit lead pages.</p>'; return; }
     if (!ID) { document.querySelector('.ap-main').innerHTML = '<p class="ap-empty">Open a lead from the Leads list.</p>'; return; }
-    api('leads/' + encodeURIComponent(ID) + '/page').then(function (r) { lead = r.lead; draft = r.draft || null; page = draft || r.page || {}; drawLead(); fillForm(); drawDraft(); })
+    api('leads/' + encodeURIComponent(ID) + '/page').then(function (r) { lead = r.lead; draft = r.draft || null; track = r.track || []; page = draft || r.page || {}; drawLead(); fillForm(); drawDraft(); })
       .catch(function () { document.querySelector('.ap-main').innerHTML = '<p class="ap-empty">Couldn&rsquo;t find that lead. <a href="admin-home.html#leads">Back to leads</a></p>'; });
   }
   function showSpaces() { $('le-spaces-l').hidden = f.type.value !== 'Multiple spaces'; }

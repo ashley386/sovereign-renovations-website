@@ -38,6 +38,18 @@ function admins(): string[] {
   return (Netlify.env.get("PORTAL_ADMINS") || "ashley@sovereign-renovations.com,greg@sovereign-renovations.com").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)
 }
 
+// What a lead does on their page (visits and button clicks), for the Activity box: leadtrack/{lead id} = [{ at, kind }].
+// Kept apart from the leads list so a click can never overwrite a signature or note being saved at the same moment.
+const TRACK_KINDS = ["walk", "yes", "pay"]
+// earlier: visit times saved on the lead before visits were logged one by one; carried over with the first logged visit.
+async function trackLead(id: string, kind: string, at: string, earlier: string[] = []) {
+  try {
+    const seen = ((await store().get(`leadtrack/${id}`, { type: "json" })) || []) as { at: string; kind: string }[]
+    if (!seen.some((t) => t.kind === "view")) for (const e of new Set(earlier.filter(Boolean))) seen.push({ at: e, kind: "view" })
+    await store().setJSON(`leadtrack/${id}`, [...seen, { at, kind }].slice(-300))
+  } catch (e) { console.error("lead activity not saved", e) } // never keep a lead from seeing their page
+}
+
 async function whoAmI() {
   const user = await getUser()
   if (!user || !user.email) return null
@@ -621,6 +633,7 @@ export default async (req: Request, context: Context) => {
   // GET  /api/portal/lead-page/:key            -> what the lead's page shows (and records that they opened it)
   // GET  /api/portal/lead-page/:key/img/:fid   -> the concept picture
   // POST /api/portal/lead-page/:key/act {kind: question|resched|no|sign, text, why, name}
+  // POST /api/portal/lead-page/:key/track {kind: walk|yes|pay}  -> notes the click for the Activity box (no email)
   if (parts[0] === "lead-page" && parts[1]) {
     const key = String(parts[1]).replace(/[^a-f0-9]/g, "")
     const id = key ? ((await store().get(`leadkey/${key}`, { type: "json" })) as { id: string } | null)?.id : null
@@ -640,8 +653,9 @@ export default async (req: Request, context: Context) => {
     }
     if (req.method === "GET" && !parts[2]) {
       if (req.headers.get("x-preview") !== "1" && !isDraft) {
-        const now = new Date().toISOString(); if (!l.viewedAt) l.viewedAt = now; l.lastViewedAt = now; l.views = (l.views || 0) + 1
+        const now = new Date().toISOString(), earlier = [l.viewedAt, l.lastViewedAt]; if (!l.viewedAt) l.viewedAt = now; l.lastViewedAt = now; l.views = (l.views || 0) + 1
         await store().setJSON("leads", leads)
+        await trackLead(l.id, "view", now, earlier)
       }
       const first = String(page.first || l.name || "").trim().split(/\s+/)[0] || ""
       return json({ first, type: page.type || "Kitchen", spaces: page.spaces || "", stage: page.stage === "ballpark" ? "ballpark" : "consult", consult: page.consult || l.consult || "", length: page.length || "about an hour",
@@ -649,6 +663,12 @@ export default async (req: Request, context: Context) => {
         scope: Array.isArray(page.scope) ? page.scope : [], factors: Array.isArray(page.factors) ? page.factors : [], low: Number(page.low) || 0, high: Number(page.high) || 0,
         deposit: depositOf(page), payUrl: payUrlOf(page), note: page.note || "",
         agreement: l.agreement ? { name: l.agreement.name, at: l.agreement.at } : null, paid: l.status === "paid" || l.status === "project", declined: !!l.declinedAt, draft: !!draftPage })
+    }
+    if (req.method === "POST" && parts[2] === "track") {
+      const b = await req.json().catch(() => ({})) as any
+      if (!TRACK_KINDS.includes(b?.kind)) return json({ error: "bad-kind" }, 400)
+      if (req.headers.get("x-preview") !== "1" && !isDraft) await trackLead(l.id, b.kind, new Date().toISOString())
+      return json({ ok: true })
     }
     if (req.method === "POST" && parts[2] === "act") {
       const b = await req.json().catch(() => ({})) as any
@@ -847,7 +867,7 @@ export default async (req: Request, context: Context) => {
     // Lead page (admin): GET/PUT leads/:id/page, POST leads/:id/upload (concept picture), POST leads/:id/email {subject,text}
     if (parts[1] && parts[2]) {
       const l = leads.find((x) => x.id === parts[1]); if (!l) return json({ error: "not-found" }, 404)
-      if (parts[2] === "page" && req.method === "GET") return json({ lead: withNext(l), page: (await store().get(`leadpage/${l.id}`, { type: "json" })) || null, draft: (await store().get(`leadpage-draft/${l.id}`, { type: "json" })) || null })
+      if (parts[2] === "page" && req.method === "GET") return json({ lead: withNext(l), page: (await store().get(`leadpage/${l.id}`, { type: "json" })) || null, draft: (await store().get(`leadpage-draft/${l.id}`, { type: "json" })) || null, track: (await store().get(`leadtrack/${l.id}`, { type: "json" })) || [] })
       if (parts[2] === "page" && req.method === "PUT") {
         const b = await req.json().catch(() => null) as any; if (!b || typeof b !== "object") return json({ error: "bad-json" }, 400)
         const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n)
