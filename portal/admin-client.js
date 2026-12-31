@@ -59,6 +59,12 @@
       return '<li data-id="' + esc(x.id) + '"><b>' + esc(x.trade) + '</b><span>' + esc(x.who) + '</span><i>' + esc(x.status) + '</i><div><button class="ab-x" type="button" data-edit>Edit</button> <button class="ab-x" type="button" data-del>Remove</button></div></li>';
     }).join('') : '<li class="ap-empty">No vendors yet.</li>';
   }
+  function drawSizes() {
+    var v = info.measures || [];
+    $('ci-sizes').innerHTML = v.length ? v.map(function (x) {
+      return '<li data-id="' + esc(x.id) + '"><b>' + esc(x.what) + '</b><span>' + esc(x.size) + '</span><i>' + esc(x.from) + '</i><div><button class="ab-x" type="button" data-edit>Edit</button> <button class="ab-x" type="button" data-del>Remove</button></div></li>';
+    }).join('') : '<li class="ap-empty">None yet. Add floors, countertops, tile areas or room sizes.</li>';
+  }
   function drawNotes() {
     var n = info.notes || [];
     $('ci-notes').innerHTML = n.length ? n.map(function (x) {
@@ -177,6 +183,11 @@
       });
     }, { btn: $('ci-vendor-add'), keep: !x, check: function (v) { return v.trade || v.who ? '' : 'Add a trade or a name.'; }, done: drawVendors });
   }
+  function sizeForm(x) {
+    openForm('measures', $('ci-sizes'), [['what', 'What (kitchen floor, hall bath tile)'], ['size', 'Size (142 sq ft, 11\u20324\u2033 x 9\u20328\u2033)'], ['from', 'Where it came from (plan, site survey)']], x || {}, function (v) {
+      return saveInfo('measures', function (list) { return x ? list.map(function (y) { return y.id === x.id ? Object.assign({}, y, v) : y; }) : list.concat([Object.assign({ id: uid() }, v)]); });
+    }, { btn: $('ci-size-add'), keep: !x, check: function (v) { return v.what && v.size ? '' : 'Add what was measured and its size.'; }, done: drawSizes });
+  }
   function linkForm(x) {
     openForm('links', $('ci-links'), [['name', 'Name'], ['url', 'Link'], ['note', 'Note']], x || {}, function (v) {
       if (!/^https?:\/\//i.test(v.url)) v.url = 'https://' + v.url;
@@ -211,6 +222,11 @@
       if (e.target.closest('[data-del]')) return remove('vendors', e, drawVendors, 'Remove this vendor?');
       if (e.target.closest('[data-edit]')) { var id = e.target.closest('[data-id]').dataset.id; vendorForm(saved('vendors', []).filter(function (x) { return x.id === id; })[0]); }
     };
+    $('ci-size-add').onclick = function () { sizeForm(null); };
+    $('ci-sizes').onclick = function (e) {
+      if (e.target.closest('[data-del]')) return remove('measures', e, drawSizes, 'Remove this measurement?');
+      if (e.target.closest('[data-edit]')) { var id = e.target.closest('[data-id]').dataset.id; sizeForm((info.measures || []).filter(function (x) { return x.id === id; })[0]); }
+    };
     $('ci-link-add').onclick = function () { linkForm(null); };
     $('ci-links').onclick = function (e) {
       if (e.target.closest('[data-del]')) return remove('links', e, drawLinks, 'Remove this link?');
@@ -231,7 +247,7 @@
     if (!P || P.mode !== 'live') return;
     info = (P.doc && P.doc.info) || {};
     loadProject().then(function () {
-      drawHead(); drawHouse(); drawAccess(); drawVendors(); drawNotes(); drawRest(); wire();
+      drawHead(); drawHouse(); drawAccess(); drawVendors(); drawSizes(); drawNotes(); drawRest(); wire();
       document.querySelectorAll('.ci-wait').forEach(function (b) { b.disabled = false; });
     }).catch(function () { $('ci-house').innerHTML = '<dd class="ci-err">Couldn’t load the client’s details. Refresh the page to try again.</dd>'; });
   }
