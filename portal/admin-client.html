@@ -64,6 +64,11 @@
             <ul class="ci-links" id="ci-links"></ul>
         </section>
 
+        <section class="ab-card">
+            <div class="ab-card-head"><h2>Measurements</h2><button class="ab-mini ghost ci-wait" type="button" id="ci-size-add" disabled>Add</button></div>
+            <ul class="ci-list" id="ci-sizes"></ul>
+        </section>
+
         <section class="ab-card ci-wide" id="portal-access">
             <div class="ab-card-head"><h2>Portal access</h2><span class="ci-src">Who can sign in to this project</span></div>
             <ul class="pa-list" id="pa-list"><li class="ci-src">Loading&hellip;</li></ul>
@@ -109,6 +114,8 @@
       document.addEventListener('sr-client-saved', load);
     })();
     </script>
+    <script src="ask-answers.js"></script>
+    <script src="ask.js"></script>
     <script type="module" src="auth.js"></script>
     <script src="job-todo.js"></script>
     <script src="app.js"></script>
