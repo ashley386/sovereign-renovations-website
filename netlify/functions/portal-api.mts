@@ -213,7 +213,22 @@ function easternStamp(d = new Date()) {
 const SITE = "https://sovereign-renovations.com"
 function owner() { return (Netlify.env.get("PORTAL_NOTIFY") || "ashley@sovereign-renovations.com").trim() }
 function escHtml(s: string) { return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string)) }
-function htmlOf(text: string) {
+// Ashley's email signature, the same one as in her Gmail. It goes on the client emails she sends (not Greg's, and not notices).
+const SIGN = { name: "Ashley Sovereign", title: "Co-Owner & Designer  |  Sovereign Renovations", phone: "610-883-1787", instagram: "https://www.instagram.com/sovereignrenovations/", facebook: "https://www.facebook.com/SovereignRenovations", tag: "Transforming Spaces, Elevating Homes · Licensed & Insured" }
+const signs = (sender: string) => sender.toLowerCase() === owner().toLowerCase()
+const signText = () => `\n\n${SIGN.name}\n${SIGN.title}\n${SIGN.phone}\n${owner()}\n${SITE}\nInstagram: ${SIGN.instagram}\nFacebook: ${SIGN.facebook}\n${SIGN.tag}`
+function signHtml() {
+  const plain = "color:#333333;text-decoration:none", gold = "color:#a8875a;text-decoration:none;font-weight:bold"
+  return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;color:#222222;margin-top:28px;font-family:Arial,sans-serif"><tr>` +
+    `<td valign="middle" style="padding:0 18px 0 0"><a href="${SITE}" style="text-decoration:none"><img src="${SITE}/assets/images/brand/seal-light.png" width="96" height="96" alt="Sovereign Renovations" style="display:block;width:96px;height:96px;border:0"></a></td>` +
+    `<td valign="middle" style="padding:0 0 0 18px;border-left:2px solid #c7ac87">` +
+    `<div style="font-family:Georgia,'Times New Roman',serif;font-size:20px;line-height:24px;color:#111111;letter-spacing:.5px">${SIGN.name}</div>` +
+    `<div style="font-size:13px;line-height:18px;color:#a8875a;padding:2px 0 8px">${escHtml(SIGN.title)}</div>` +
+    `<div style="font-size:13px;line-height:20px;color:#333333"><a href="tel:+1${SIGN.phone.replace(/\D/g, "")}" style="${plain}">${SIGN.phone}</a><br><a href="mailto:${escHtml(owner())}" style="${plain}">${escHtml(owner())}</a><br><a href="${SITE}" style="${plain}">${SITE.replace("https://", "")}</a></div>` +
+    `<div style="font-size:12px;line-height:18px;padding-top:8px"><a href="${SIGN.instagram}" style="${gold}">Instagram</a><span style="color:#cccccc"> &middot; </span><a href="${SIGN.facebook}" style="${gold}">Facebook</a></div>` +
+    `<div style="font-size:11px;line-height:16px;color:#888888;padding-top:6px;font-style:italic">${escHtml(SIGN.tag)}</div></td></tr></table>`
+}
+function htmlOf(text: string, signed = false) {
   const btn = (label: string) => `<a href="$1" style="display:inline-block;background:#1e1a14;color:#ffffff;padding:13px 24px;text-decoration:none;font-family:Arial,sans-serif;font-size:13px;letter-spacing:.14em;text-transform:uppercase">${label}</a>`
   const body = escHtml(text)
     .replace(/^(https:\/\/\S+#setup=[a-f0-9]+)$/m, btn("Set up my portal"))
@@ -221,16 +236,16 @@ function htmlOf(text: string) {
     .replace(/(^|[\s>])(https:\/\/[^\s<"]+)/g, '$1<a href="$2" style="color:#8a6a3c">$2</a>').replace(/\n/g, "<br>")
   return `<div style="font-family:Georgia,serif;max-width:560px;margin:0 auto;color:#2b2620;font-size:16px;line-height:1.55">` +
     `<p style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#8a6a3c;margin:0 0 18px">Sovereign Renovations</p>${body}` +
-    `<p style="font-size:12px;color:#8f897e;margin-top:28px;border-top:1px solid #e6dfd2;padding-top:12px">Sovereign Renovations &middot; Raleigh, NC &middot; ${SITE}</p></div>`
+    (signed ? signHtml() : `<p style="font-size:12px;color:#8f897e;margin-top:28px;border-top:1px solid #e6dfd2;padding-top:12px">Sovereign Renovations &middot; Raleigh, NC &middot; ${SITE}</p>`) + `</div>`
 }
-async function sendEmail(to: string[], subject: string, text: string, replyTo?: string) {
+async function sendEmail(to: string[], subject: string, text: string, replyTo?: string, signed = false) {
   const key = Netlify.env.get("RESEND_API_KEY")
   if (!key) return { sent: false, reason: "email-not-set-up" }
   const from = Netlify.env.get("PORTAL_FROM") || "Sovereign Renovations <portal@sovereign-renovations.com>"
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to, subject, text, html: htmlOf(text), reply_to: replyTo || owner() }),
+    body: JSON.stringify({ from, to, subject, text: signed ? text + signText() : text, html: htmlOf(text, signed), reply_to: replyTo || owner() }),
   })
   const j = await r.json().catch(() => ({}))
   return r.ok ? { sent: true, id: (j as any).id } : { sent: false, reason: (j as any).message || `status-${r.status}` }
@@ -244,7 +259,7 @@ async function sendGmail(to: string[], subject: string, text: string) {
   // Sign in first: if that fails nothing has gone out, so it's safe to send the email the usual way instead.
   try { await mailer.verify() } catch (e) { console.log("Gmail sign-in failed", String((e as any)?.code || "")); return null }
   try {
-    const r = await mailer.sendMail({ from: { name: "Ashley Sovereign", address: owner() }, to, subject, text, html: htmlOf(text) })
+    const r = await mailer.sendMail({ from: { name: "Ashley Sovereign", address: owner() }, to, subject, text: text + signText(), html: htmlOf(text, true) })
     return { sent: true, id: r.messageId, via: "gmail" }
   } catch (e) { console.log("Gmail send failed", String((e as any)?.code || "")); return { sent: false, reason: "gmail-send-failed" } }
 }
@@ -254,12 +269,12 @@ async function sendGmail(to: string[], subject: string, text: string) {
 async function sendToClient(to: string[], subject: string, text: string, sender: string) {
   const gmail = usesGmail(sender) ? await sendGmail(to, subject, text) : null
   const missed = usesGmail(sender) && !gmail
-  const result = gmail || await sendEmail(to, subject, text, sender)
+  const result = gmail || await sendEmail(to, subject, text, sender, signs(sender))
   const team = admins().filter((a) => !to.some((t) => t.toLowerCase() === a))
   if (result.sent && team.length) {
     const safe = text.replace(/https:\/\/\S+#setup=[a-f0-9]+/g, "[their private link to set up the portal]")
       .replace(/(\/portal\/lead\.html\?k=[a-f0-9]+)(?![a-f0-9&])/g, "$1&preview=1")
-    const copy = await sendEmail(team, `Copy: ${subject}`, `Copy of the email sent to ${to.join(", ")}:${missed ? "\n(It went from the portal address because the website couldn't sign in to Ashley's Gmail, so it isn't in the Sent box. The app password may need replacing.)" : ""}\n\n${safe}`, sender).catch(() => ({ sent: false }))
+    const copy = await sendEmail(team, `Copy: ${subject}`, `Copy of the email sent to ${to.join(", ")}:${missed ? "\n(It went from the portal address because the website couldn't sign in to Ashley's Gmail, so it isn't in the Sent box. The app password may need replacing.)" : ""}\n\n${safe}`, sender, signs(sender)).catch(() => ({ sent: false }))
     if (!copy.sent) console.log("client email sent, but the copy to the team failed")
   }
   return result
@@ -737,7 +752,7 @@ export default async (req: Request, context: Context) => {
         await noticeToOwner(context, `${me.name || me.email} signed in to the portal`, `${me.name || me.email} (${me.email}) just signed in to the ${pname} portal for the first time.`, me.email)
       }
     }
-    return json(me.role === "admin" ? { ...me, gmail: usesGmail(me.email) } : me)
+    return json(me.role === "admin" ? { ...me, signed: signs(me.email) } : me)
   }
 
   // GET /api/portal/projects  (admin) -> every project set up in the portal, with each person's sign-in status
