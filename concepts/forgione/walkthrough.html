@@ -17,7 +17,7 @@ button.on{background:#C9A961;color:#141413}
 #walk{position:fixed;right:14px;bottom:120px;display:flex;flex-direction:column;gap:8px}
 #walk button{width:52px;padding:0;font-size:20px}
 #cap{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;max-width:min(560px,86vw);background:rgba(20,20,19,.82);color:#f5f3ee;border-left:3px solid #C9A961;padding:10px 14px;border-radius:8px;font-size:15px;line-height:1.4;display:none}
-@media(max-width:600px){#walk{bottom:176px}#cap{bottom:176px;left:12px;right:80px;transform:none;max-width:none;font-size:14px}#bar button{min-height:40px;padding:0 12px;font-size:13px}#top .h{display:none}}
+@media(max-width:600px){#walk{bottom:222px}#cap{bottom:222px;left:12px;right:80px;transform:none;max-width:none;font-size:14px}#bar button{min-height:40px;padding:0 12px;font-size:13px}#top .h{display:none}}
 body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -29,6 +29,7 @@ body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
 <div id="bar">
 <button id="tour">&#9654; Guided tour</button><button data-v="vanity">Vanity</button><button data-v="shower">Shower</button><button data-v="inside">Bench</button><button data-v="toilet">Toilet</button><button data-v="wide">Whole room</button>
 <button id="floorBtn">Floor: tile</button>
+<button id="panBtn">Shower floor: tile</button>
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
 <script type="module">
@@ -150,14 +151,23 @@ function bbz(z1,z2,x,s){ box(s>0?x:x-.6,s>0?x+.6:x,0,4.6,z1,z2,bbM,false); box(s
 bbz(CURB.z2+.2,45,0,1); bbz(79,92,0,1); bbz(CURB.z2,46.3,W,-1); bbz(79.7,D,W,-1); bbx(62.5,W,D,-1); bbx(62,66.3,CURB.z2,1); bbx(0,.5,D,-1);
 
 // ---------- shower ----------
+const tiled=new THREE.Group(), fiber=new THREE.Group(); scene.add(tiled,fiber);   // two shower floors: tile, or a fiberglass pan
 { const y0=0, t=.4;
   box(0,SH.x2,0,TILE_H,0,t,tileMat(SH.x2,TILE_H)); 
   box(0,t,0,TILE_H,0,CURB.z2,tileMat(CURB.z2,TILE_H,9)); box(SH.x2-t,SH.x2,0,TILE_H,0,CURB.z2,tileMat(CURB.z2,TILE_H,31));
   // slim metal edge where the tile stops at 7 ft and at the front
   box(0,SH.x2,TILE_H,TILE_H+.2,0,t+.05,M.metal,false); for(const x of [0,SH.x2-t-.05]){ box(x,x+t+.05,TILE_H,TILE_H+.2,0,CURB.z2,M.metal,false); box(x,x+t+.05,0,TILE_H+.2,CURB.z2,CURB.z2+.2,M.metal,false); }
-  const sf=mesh(new THREE.PlaneGeometry(SH.x2,SH.z2),std({map:mosaicTex,roughness:.6})); mosaicTex.repeat.set(SH.x2/24,SH.z2/24); sf.rotation.x=-Math.PI/2; sf.position.set(SH.x2/2,.4,SH.z2/2); sf.receiveShadow=true; scene.add(sf);
+  const sf=mesh(new THREE.PlaneGeometry(SH.x2,SH.z2),std({map:mosaicTex,roughness:.6})); mosaicTex.repeat.set(SH.x2/24,SH.z2/24); sf.rotation.x=-Math.PI/2; sf.position.set(SH.x2/2,.4,SH.z2/2); sf.receiveShadow=true; tiled.add(sf);
   put(mesh(new THREE.CylinderGeometry(2.1,2.1,.15,32),M.metal),28,.45,17);
-  box(0,SH.x2,0,CURB.h-.7,CURB.z1+.2,CURB.z2-.2,tileMat(SH.x2,CURB.h)); box(0,SH.x2,CURB.h-.7,CURB.h,CURB.z1,CURB.z2,M.solid);
+  TARGET=tiled; box(0,SH.x2,0,CURB.h-.7,CURB.z1+.2,CURB.z2-.2,tileMat(SH.x2,CURB.h)); box(0,SH.x2,CURB.h-.7,CURB.h,CURB.z1,CURB.z2,M.solid);
+  // one-piece white fiberglass pan: low front edge, raised lip at the walls, lightly textured floor
+  { TARGET=fiber; const pan=std({color:'#f7f6f3',roughness:.24}), y=.42;
+    const f=mesh(new THREE.PlaneGeometry(SH.x2-2,SH.z2-1),std({color:'#e6e4df',roughness:.5})); put(f,SH.x2/2,y,(SH.z2+.6)/2,-Math.PI/2);
+    const rim=new THREE.Shape(); rim.moveTo(t,-t); rim.lineTo(SH.x2-t,-t); rim.lineTo(SH.x2-t,-CURB.z2+.1); rim.lineTo(t,-CURB.z2+.1); rim.closePath();
+    const h=new THREE.Path(), a=3,b=SH.x2-3,c=-3,d=-CURB.z1+.4,q=2.5; h.moveTo(a+q,c); h.lineTo(b-q,c); h.quadraticCurveTo(b,c,b,c-q); h.lineTo(b,d+q); h.quadraticCurveTo(b,d,b-q,d); h.lineTo(a+q,d); h.quadraticCurveTo(a,d,a,d+q); h.lineTo(a,c-q); h.quadraticCurveTo(a,c,a+q,c); rim.holes.push(h);
+    put(mesh(new THREE.ExtrudeGeometry(rim,{depth:1,bevelEnabled:true,bevelSize:.35,bevelThickness:.35,bevelSegments:4,curveSegments:12}),pan),0,.1,0,-Math.PI/2);
+    box(t,SH.x2-t,0,CURB.h-.5,CURB.z1+.3,CURB.z2,pan); rod([t,CURB.h-.95,(CURB.z1+CURB.z2)/2+.15],[SH.x2-t,CURB.h-.95,(CURB.z1+CURB.z2)/2+.15],1,1,pan); box(t,SH.x2-t,CURB.h-.5,CURB.h,CURB.z1+.9,CURB.z2-.6,pan);
+    TARGET=scene; }
   // niche, framed, on the back wall
   { const a=24,b=38,c=46,d=62; box(a,b,c,d,t,t+.02,std({color:'#bdb7ae',roughness:.6}),false); box(a+.6,b-.6,c+.9,d-1.6,t+.02,t+.05,std({color:'#d8d3cb',roughness:.4}),false);
     for(const e of [[a-.5,b+.5,c-.5,c+.3],[a-.5,b+.5,d-.3,d+.5],[a-.5,a+.3,c,d],[b-.3,b+.5,c,d]]) box(...e,t,t+.7,M.solid,false); box(a,b,53.6,54.2,t,t+.6,M.solid,false); }
@@ -165,7 +175,7 @@ bbz(CURB.z2+.2,45,0,1); bbz(79,92,0,1); bbz(CURB.z2,46.3,W,-1); bbz(79.7,D,W,-1)
   { const r=17, s=new THREE.Shape(); s.moveTo(0,0); s.lineTo(-r,0); s.quadraticCurveTo(-r*.62,-r*.62,0,-r); s.closePath();
     const top=mesh(new THREE.ExtrudeGeometry(s,{depth:1.2,bevelEnabled:true,bevelSize:.2,bevelThickness:.2,bevelSegments:3,curveSegments:24}),M.solid); put(top,SH.x2-t,17,t,-Math.PI/2);
     const s2=new THREE.Shape(); const q=r-1; s2.moveTo(0,0); s2.lineTo(-q,0); s2.quadraticCurveTo(-q*.62,-q*.62,0,-q); s2.closePath();
-    const bm=wallTex.clone(); bm.needsUpdate=true; bm.repeat.set(1/72,1/36); bm.offset.y=.5; put(mesh(new THREE.ExtrudeGeometry(s2,{depth:17,bevelEnabled:false,curveSegments:24}),std({map:bm,roughness:.3})),SH.x2-t,0,t,-Math.PI/2); }
+    const bm=wallTex.clone(); bm.needsUpdate=true; bm.repeat.set(1/72,1/36); bm.offset.y=.5; TARGET=tiled; put(mesh(new THREE.ExtrudeGeometry(s2,{depth:17,bevelEnabled:false,curveSegments:24}),std({map:bm,roughness:.3})),SH.x2-t,0,t,-Math.PI/2); TARGET=scene; }
   // valve and shower head stay on the bedroom-door wall
   const z=17; rod([t,42,z],[t+.5,42,z],3.4,3.2); rod([t+.5,42,z],[t+1.8,42,z],1.1,.9); rod([t+1.6,42,z],[t+2,38.4,z],.35,.5);
   rod([t,79,z],[t+.4,79,z],1.4,1.4); tube([[t+.3,79,z],[4,79.4,z],[7,78.4,z],[8.6,76.6,z]],.42); rod([8.4,76.9,z],[9,75.8,z],.8,1.4); rod([9,75.8,z],[9.7,74.4,z],1.4,2.9); rod([9.7,74.4,z],[9.8,74.15,z],2.9,2.9);
@@ -289,7 +299,7 @@ const TOUR=[
   ['shower','The shower has light tile, softly marbled with gray, 7 feet high, a low curb, and a hinged glass door on the shower head side.'],
   ['inside','A small corner bench sits at the end away from the shower head, with grab bars and a niche in easy reach.'],
   ['toilet','A comfort height toilet, with a grab bar on the wall beside it.'],
-  ['wide','Use the Floor button to compare tile with a medium brown wood-look floor.'] ];
+  ['wide','Use the Floor and Shower floor buttons to compare tile with a brown wood-look floor and a fiberglass shower floor.'] ];
 const $=id=>document.getElementById(id), tourBtn=$('tour'), cap=$('cap'); let tour=null;
 function tourStep(){ if(!tour) return; if(tour.i>=TOUR.length){ stopTour(); return; } const [v,txt]=TOUR[tour.i++]; go(v); target.slow=true; cap.textContent=txt; cap.style.display='block'; tour.t=setTimeout(tourStep,7000); }
 function startTour(){ stopTour(); tour={i:0}; tourBtn.innerHTML='&#9632; Stop tour'; tourBtn.classList.add('on'); tourStep(); }
@@ -298,6 +308,9 @@ tourBtn.addEventListener('click',()=>{ tour?stopTour():startTour(); });
 let plank=Q.get('floor')==='plank'; const floorBtn=$('floorBtn');
 function syncFloor(){ M.floor.map=plank?floorPlank:floorTile; M.floor.roughness=plank?.6:.45; M.floor.needsUpdate=true; floorBtn.textContent=plank?'Floor: brown wood look':'Floor: tile'; floorBtn.classList.toggle('on',plank); }
 floorBtn.addEventListener('click',()=>{ plank=!plank; syncFloor(); }); syncFloor();
+let pan=Q.get('pan')==='fiberglass'; const panBtn=$('panBtn');
+function syncPan(){ tiled.visible=!pan; fiber.visible=pan; panBtn.textContent=pan?'Shower floor: fiberglass':'Shower floor: tile'; panBtn.classList.toggle('on',pan); }
+panBtn.addEventListener('click',()=>{ pan=!pan; syncPan(); }); syncPan();
 const s0=VIEWS[STILL]||VIEWS.wide; pos.set(...s0[0]); lookAt(...s0);
 document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{ stopTour(); go(b.dataset.v); }));
 const styleBtn=$('style'); styleBtn.addEventListener('click',()=>{ const o=styled.visible=!styled.visible; styleBtn.textContent=o?'Styling on':'Styling off'; styleBtn.classList.toggle('on',o); styleBtn.setAttribute('aria-pressed',o); });
@@ -315,7 +328,7 @@ function frame(t){ const dt=Math.min(.05,Math.max(0,(t-last)/1000)); last=t;
   if(mv){ target=null; pos.x-=Math.sin(yaw)*mv*40*dt; pos.z-=Math.cos(yaw)*mv*40*dt; clampPos(pos); }
   if(target){ const k=target.slow?1.1:4; pos.lerp(target.pos,Math.min(1,dt*k)); if(target.view){ const d=new THREE.Vector3(...target.view).sub(pos), ty=Math.atan2(-d.x,-d.z), tp=Math.atan2(d.y,Math.hypot(d.x,d.z)); const dy=((ty-yaw+Math.PI*3)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; yaw+=dy*Math.min(1,dt*k); pitch+=(tp-pitch)*Math.min(1,dt*k); } if(pos.distanceTo(target.pos)<.3&&!target.view) target=null; }
   draw(); requestAnimationFrame(frame); }
-if(STILL){ window.__view=(p,l,f)=>{ pos.set(...p); lookAt(p,l); if(f){ const h=THREE.MathUtils.degToRad(f); cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(h/2)/cam.aspect)); cam.updateProjectionMatrix(); } draw(); }; window.__VIEWS=VIEWS; window.__draw=draw; }
+if(STILL){ window.__pan=v=>{ pan=v; syncPan(); }; window.__view=(p,l,f)=>{ pos.set(...p); lookAt(p,l); if(f){ const h=THREE.MathUtils.degToRad(f); cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(h/2)/cam.aspect)); cam.updateProjectionMatrix(); } draw(); }; window.__VIEWS=VIEWS; window.__draw=draw; }
 else { requestAnimationFrame(frame); if(Q.has('tour')) setTimeout(startTour,800); }
 window.__ready=true;
 </script></body></html>
