@@ -28,6 +28,7 @@ body.still #top,body.still #bar,body.still #walk,body.still #cap{display:none}
 <div id="bar">
 <button id="tour">&#9654; Guided tour</button><button data-v="entry">Doorway</button><button data-v="shower">Shower</button><button data-v="inside">Knee wall</button><button data-v="vanity">Vanity</button><button data-v="toilet">Toilet room</button>
 <button id="tile">Wall tile: brick</button>
+<button id="ctop">Countertop: yours</button>
 <button id="lay" aria-pressed="false" style="display:none">Shower: walk-in</button><!-- walk-through layout retired Dec 21: it moved the shower head, which stays put -->
 <button id="style" class="on" aria-pressed="true">Styling on</button>
 </div>
@@ -97,6 +98,16 @@ function quartzTile(g,w,h){ g.fillStyle='#ecebe7'; g.fillRect(0,0,w,h);
   for(let i=0;i<2500;i++){ const q=rnd()<0.5?205:245; g.fillStyle=`rgba(${q},${q},${q-3},0.5)`; g.fillRect(rnd()*w,rnd()*h,1.5,1.5);} }
 // existing granite countertop (kept): colors sampled from the scan
 const counterTex=fileTex('tex-counter.jpg');
+// option: white quartz with soft light grey veining (Ashley, Dec 31)
+function quartzVein(g,w,h){ g.fillStyle='#f3f2ef'; g.fillRect(0,0,w,h);
+  for(let i=0;i<9000;i++){ const q=rnd()<0.5?228:250; g.fillStyle=`rgba(${q},${q},${q},0.35)`; g.fillRect(rnd()*w,rnd()*h,1.2,1.2); }
+  g.lineCap='round';
+  for(let v=0;v<7;v++){ let x=rnd()*w, y=rnd()*h*0.2-h*0.1; const pts=[[x,y]]; const dx=(rnd()-0.3)*w*0.08;
+    while(y<h*1.1){ y+=h*0.06; x+=dx+(rnd()-0.5)*w*0.06; pts.push([x,y]); }
+    for(const [lw,a] of [[14,0.08],[6,0.15],[2.2,0.38]]){ g.strokeStyle=`rgba(138,140,145,${a*(v<3?1:0.6)})`; g.lineWidth=lw*(v<3?1:0.6);
+      g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); for(let k=1;k<pts.length-1;k++){ const mx=(pts[k][0]+pts[k+1][0])/2, my=(pts[k][1]+pts[k+1][1])/2; g.quadraticCurveTo(pts[k][0],pts[k][1],mx,my);} g.stroke(); } } }
+const quartzTex=canvasTex(1024,1024,quartzVein);
+let CTOP=new URLSearchParams(location.search).get('top')==='quartz'?'quartz':'yours';
 
 // ---------- materials ----------
 const M={
@@ -410,6 +421,9 @@ tourBtn.addEventListener('click',()=>{ tour?stopTour():startTour(); });
 const tileBtn=document.getElementById('tile');
 function syncTile(){ tileBtn.textContent=WALL_TILE==='large'?'Wall tile: large':'Wall tile: brick'; tileBtn.classList.toggle('on',WALL_TILE==='large'); }
 tileBtn.addEventListener('click',()=>{ WALL_TILE=WALL_TILE==='large'?'brick':'large'; wallTileMats.forEach(wallTileMap); syncTile(); }); syncTile();
+const ctopBtn=document.getElementById('ctop');
+function syncTop(){ const q=CTOP==='quartz'; M.counter.map=q?quartzTex:counterTex; M.counter.roughness=q?0.18:0.28; M.counter.needsUpdate=true; ctopBtn.textContent=q?'Countertop: quartz':'Countertop: yours'; ctopBtn.classList.toggle('on',q); }
+ctopBtn.addEventListener('click',()=>{ CTOP=CTOP==='quartz'?'yours':'quartz'; syncTop(); }); syncTop();
 const layBtn=document.getElementById('lay');
 function syncLay(){ const b=LAYOUT==='B'; layBtn.textContent=b?'Shower: walk-through':'Shower: walk-in'; layBtn.classList.toggle('on',b); layBtn.setAttribute('aria-pressed',String(b)); }
 layBtn.addEventListener('click',()=>{ setLayout(LAYOUT==='A'?'B':'A'); syncLay(); }); syncLay();
