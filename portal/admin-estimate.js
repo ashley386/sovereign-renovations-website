@@ -1,8 +1,10 @@
-/* Admin: Design & Estimate editor (admin-estimate.html). Builds what the client sees on estimate.html:
+/* Admin: the Design page (admin-design.html) and the Estimate page (admin-estimate.html). Together they build what the client sees on
+   estimate.html. Both edit the same saved record, so each page only draws and changes its own part:
    estimate link/PDF, design plans, the scope lines with prices, and handles the client's take-off requests and notes.
    Saves as you go. The page stays hidden from the client until "Share with client". */
 (function () {
   var E = window.SREst, esc = E.esc, money = E.money;
+  var DESIGN = !$('ae-items'); // the Design page has the plans and design feedback; the Estimate page has everything else
   function $(id) { return document.getElementById(id); }
   function P() { var p = window.SRPortal; return p && p.mode === 'live' ? p : null; }
   var meta = {}; try { meta = JSON.parse(localStorage.getItem('sr-portal-meta')) || {}; } catch (e) {}
@@ -56,6 +58,13 @@
 
   function status() {
     var a = req.approved, shared = est.status === 'shared';
+    if (DESIGN) {
+      $('ae-status').innerHTML = '<span class="es-pill' + (shared ? ' ok' : '') + '">' + (shared ? 'Shared with ' + esc(client()) : 'Draft &middot; ' + esc(client()) + ' can&rsquo;t see it yet') + '</span>' +
+        '<a class="ae-mini" href="estimate.html" target="_blank" rel="noopener">Preview</a><span class="ae-saved" id="ae-saved"></span>' +
+        (shared ? '' : '<span class="ae-saved">' + esc(client()) + ' gets the design and estimate together when you share from the <a href="admin-estimate.html" style="color:inherit">Estimate page</a>.</span>');
+      if (window.SRProjectRename) window.SRProjectRename(); // keep the project on the link above
+      return;
+    }
     $('ae-status').innerHTML = (a ? '<span class="es-pill ok">Approved by ' + esc(a.name) + ' &middot; ' + esc(a.stamp || '') + '</span><button type="button" class="ae-mini" id="ae-clear">Clear approval</button>'
       : '<span class="es-pill' + (shared ? ' ok' : '') + '">' + (shared ? 'Shared with ' + esc(client()) : 'Draft &middot; ' + esc(client()) + ' can&rsquo;t see it yet') + '</span>' +
         (shared ? '<button type="button" class="ae-mini" id="ae-unshare">Back to draft</button>' : '<button type="button" class="ae-mini dark" id="ae-share">Share with ' + esc(client()) + '</button>')) +
@@ -64,24 +73,24 @@
 
   function requests() {
     var box = $('ae-requests'), rows = [];
-    est.items.forEach(function (x) {
+    if (!DESIGN) est.items.forEach(function (x) {
       var r = req.items[x.id]; if (!r) return;
       if (r.remove && !x.removed) rows.push('<li><b>Take off:</b> ' + esc(E.label(x)) + (Number(x.price) ? ' (' + money(x.price) + ')' : '') + (r.note ? '<br><span class="es-mynote" style="display:block"><span>Note:</span> ' + esc(r.note) + '</span>' : '') +
         '<div class="es-btns" style="margin-top:8px"><button type="button" class="ae-mini dark" data-approve="' + x.id + '">Take it off</button><button type="button" class="ae-mini" data-keep="' + x.id + '">Keep it in</button></div></li>');
       else if (r.note) rows.push('<li><b>Note on</b> ' + esc(E.label(x)) + ':<br><span class="es-mynote" style="display:block">' + esc(r.note) + '</span></li>');
     });
-    var dz = req.design || {}, MK = { yes: 'Yes, this is the look they were going for', close: 'Close, with a few changes', steer: 'Not quite: steer in another direction' };
+    var dz = DESIGN && req.design || {}, MK = { yes: 'Yes, this is the look they were going for', close: 'Close, with a few changes', steer: 'Not quite: steer in another direction' };
     if (dz.mark) rows.push('<li><b>Did we hit the mark?</b> ' + MK[dz.mark] + '</li>');
     if (dz.colors) rows.push('<li><b>Colors to add or try:</b> ' + esc(dz.colors) + '</li>');
     if (dz.change) rows.push('<li><b>What feels off / what they&rsquo;d change:</b><br><span class="es-mynote" style="display:block">' + esc(dz.change) + '</span></li>');
     if (dz.explore) rows.push('<li><b>To explore / another direction:</b><br><span class="es-mynote" style="display:block">' + esc(dz.explore) + '</span></li>');
     if (req.general) rows.push('<li><b>General note:</b><br><span class="es-mynote" style="display:block">' + esc(req.general) + '</span></li>');
     box.hidden = !rows.length;
-    box.innerHTML = '<div class="ab-card-head"><h2>From ' + esc(client()) + '</h2><span class="ci-src">Taking an item off crosses it out on ' + esc(client()) + '&rsquo;s page. Update the QuickBooks estimate to match.</span></div><ul class="ae-items">' + rows.map(function (r) { return '<li class="ae-item" style="display:block">' + r.slice(4); }).join('') + '</ul>';
+    box.innerHTML = '<div class="ab-card-head"><h2>From ' + esc(client()) + '</h2>' + (DESIGN ? '' : '<span class="ci-src">Taking an item off crosses it out on ' + esc(client()) + '&rsquo;s page. Update the QuickBooks estimate to match.</span>') + '</div><ul class="ae-items">' + rows.map(function (r) { return '<li class="ae-item" style="display:block">' + r.slice(4); }).join('') + '</ul>';
   }
 
   function items() {
-    var list = $('ae-items');
+    var list = $('ae-items'); if (!list) return;
     list.innerHTML = est.items.map(function (x, i) {
       var r = req.items[x.id] || {}, n = est.items.length;
       var tools = '<div class="ae-tools"><button type="button" data-act="up" aria-label="Move up"' + (i ? '' : ' disabled') + '>&uarr;</button><button type="button" data-act="down" aria-label="Move down"' + (i < n - 1 ? '' : ' disabled') + '>&darr;</button>' +
@@ -111,14 +120,15 @@
       '<button type="button" class="ae-mini" data-rmfile="' + kind + '" data-i="' + i + '">Remove</button></div></li>';
   }
   function files() {
+    if (DESIGN) { $('ae-plans').innerHTML = est.plans.map(function (f, i) { return fileRow(f, 'plan', i); }).join(''); return; }
     $('ae-pdf').innerHTML = est.pdf && est.pdf.name ? fileRow(est.pdf, 'pdf', 0) : '';
-    $('ae-plans').innerHTML = est.plans.map(function (f, i) { return fileRow(f, 'plan', i); }).join('');
     $('ae-qb').value = est.qbLink || ''; $('ae-intro').value = est.intro || '';
   }
   function render() { status(); requests(); items(); files(); }
 
   // ---- events
-  $('ae-items').addEventListener('input', function (e) {
+  function on(id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); }
+  on('ae-items', 'input', function (e) {
     var li = e.target.closest('[data-i]'), f = e.target.dataset.f; if (!li || !f) return;
     var x = est.items[+li.dataset.i];
     if (f === 'text') { x.text = e.target.value; grow(e.target); }
@@ -159,9 +169,9 @@
         text: 'Hi {first},\n\nYour design and estimate are ready in your client portal. You can look over the plans, see everything the estimate includes, leave notes, and let us know if you’d like anything taken off:\n\nhttps://sovereign-renovations.com/portal/estimate.html\n\nWhen it all looks right, you can approve it there, and we’ll send your build contract.\n\nThanks,\n' + me });
     }
   }
-  $('ae-qb').addEventListener('input', function () { est.qbLink = this.value.trim(); save(); });
-  $('ae-intro').addEventListener('input', function () { est.intro = this.value.trim(); save(); });
-  $('ae-plans').addEventListener('input', function (e) { var i = e.target.dataset.plan; if (i == null) return; var f = est.plans[+i], ext = (f.name.match(/\.[a-z0-9]{2,4}$/i) || [''])[0]; f.name = e.target.value + ext; save(); });
+  on('ae-qb', 'input', function () { est.qbLink = this.value.trim(); save(); });
+  on('ae-intro', 'input', function () { est.intro = this.value.trim(); save(); });
+  on('ae-plans', 'input', function (e) { var i = e.target.dataset.plan; if (i == null) return; var f = est.plans[+i], ext = (f.name.match(/\.[a-z0-9]{2,4}$/i) || [''])[0]; f.name = e.target.value + ext; save(); });
 
   function up(list, done) {
     var err = $('ae-up-err'); err.hidden = true;
@@ -171,8 +181,8 @@
     });
     Promise.all(jobs).then(done).catch(function (e) { err.hidden = false; err.textContent = e && e.message === 'too-large' ? 'That file is over 5 MB. Save a smaller PDF and try again.' : 'Upload didn’t work. Check your connection and try again.'; });
   }
-  $('ae-pdf-in').addEventListener('change', function () { var inp = this; if (!inp.files.length) return; up(inp.files, function (r) { est.pdf = r[0]; inp.value = ''; save(true); files(); }); });
-  $('ae-plans-in').addEventListener('change', function () { var inp = this; if (!inp.files.length) return; up(inp.files, function (r) { est.plans = est.plans.concat(r); inp.value = ''; save(true); files(); }); });
+  on('ae-pdf-in', 'change', function () { var inp = this; if (!inp.files.length) return; up(inp.files, function (r) { est.pdf = r[0]; inp.value = ''; save(true); files(); }); });
+  on('ae-plans-in', 'change', function () { var inp = this; if (!inp.files.length) return; up(inp.files, function (r) { est.plans = est.plans.concat(r); inp.value = ''; save(true); files(); }); });
 
   function start() { init(); render(); }
   // Coming back to this tab: if the saved copy changed while it was in the background, ask for a reload.
