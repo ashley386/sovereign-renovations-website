@@ -185,7 +185,7 @@
     var ballpark = stage() === 'ballpark';
     window.SRNotify.open({ kind: 'lead-' + stage(), label: 'Email to ' + esc(first()), to: [{ name: lead.name || '', email: lead.email }], endpoint: 'leads/' + encodeURIComponent(ID) + '/email',
       subject: ballpark ? 'Your ' + room() + ' concept and ballpark' : 'Your ' + room() + ' consultation with Sovereign Renovations',
-      text: ballpark ? 'Hi ' + first() + ',\n\nIt was great meeting you! Your ' + room() + ' concept and ballpark are ready. You can see everything here:\n\n' + link + '\n\nWhen you’re ready to start design & estimate, it’s one click from that page. Questions? Just reply or give us a call.\n\nThanks,\n' + me()
+      text: ballpark ? 'Hi ' + first() + ',\n\nIt was great meeting you! Your ' + room() + ' concept and ballpark are ready. You can see everything here:\n\n' + link + '\n\nWhen you’re ready to start design & estimate, it’s one click from that page. Questions? Just reply or give us a call.\n\nLooking forward to hearing from you!\n\nThanks,\n' + me()
         : 'Hi ' + first() + ',\n\nThanks for reaching out to Sovereign Renovations! We put together a page for your ' + room() + ' consultation with the details and what to expect:\n\n' + link + '\n\nWe’re looking forward to meeting you.\n\n' + me() })
       .then(function (sent) { if (sent) api('leads/' + encodeURIComponent(ID) + '/page').then(function (r) { lead = r.lead; drawLead(); }); });
   };
