@@ -356,7 +356,7 @@ async function clientChangeNotice(context: Context, id: string, section: string,
     if ((d1.colors || "") !== (d0.colors || "") && d1.colors) lines.push(`- Colors to add or try: "${d1.colors}"`)
     if ((d1.explore || "") !== (d0.explore || "") && d1.explore) lines.push(`- To explore / another direction:\n  "${d1.explore}"`)
     await logActivity(id, who, lines.map((l) => ({ text: `Design & estimate: ${bare(l)}` })))
-    if (lines.length) await noticeToOwner(context, `${who} added notes on the design & estimate`, `${who} updated the design & estimate page:\n${lines.join("\n")}\n\nReview: ${SITE}/portal/admin-estimate.html?project=${id}`, me.email)
+    if (lines.length) await noticeToOwner(context, `${who} added notes on the design & estimate`, `${who} updated the design & estimate page:\n${lines.join("\n")}\n\nReview: ${SITE}/portal/${JSON.stringify(d1) !== JSON.stringify(d0) ? "admin-design" : "admin-estimate"}.html?project=${id}`, me.email)
   }
   if (section === "clientFiles" || section === "clientDates") {
     const seen = new Set((Array.isArray(before) ? before : []).map((x: unknown) => JSON.stringify(x)))
