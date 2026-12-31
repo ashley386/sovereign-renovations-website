@@ -8,9 +8,14 @@
   function money(n) { return '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
   var q = new URLSearchParams(location.search), KEY = (q.get('k') || '').replace(/[^a-f0-9]/g, ''), PREVIEW = q.get('preview') === '1', DRAFT = (q.get('d') || '').replace(/[^a-f0-9]/g, '');
   var ROOM = { Kitchen: 'kitchen', Bathroom: 'bathroom', 'Primary bath': 'primary bath', 'Powder room': 'powder room', 'Laundry room': 'laundry room', Mudroom: 'mudroom', 'Feature wall': 'feature wall', 'Fireplace wall': 'fireplace wall' };
-  var D = null;
+  var D = null, SCHED = false;
+  // "Preview as client" from the admin lead page (&as=client): shows the concept & ballpark stage with what's in the admin form
+  // right now (passed through this browser's storage, nothing saved), and nothing on the page can be sent.
+  var ASCLIENT = PREVIEW && q.get('as') === 'client', OVERRIDE = null;
+  if (ASCLIENT) { try { OVERRIDE = JSON.parse(localStorage.getItem('sr-lead-preview-' + KEY) || 'null'); } catch (e) { OVERRIDE = null; } }
 
   function api(path, opts) {
+    if (ASCLIENT && opts && opts.method === 'POST') { alert('This is a preview, so nothing was sent. Your client will be able to do this on their page.'); return Promise.reject(new Error('preview')); }
     return fetch('/api/portal/lead-page/' + KEY + (path || '') + (DRAFT ? '?d=' + DRAFT : ''), Object.assign({ headers: Object.assign({ 'Content-Type': 'application/json' }, PREVIEW ? { 'X-Preview': '1' } : {}) }, opts || {}))
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || 'error'), { status: r.status }); return j; }); });
   }
@@ -27,7 +32,23 @@
     document.querySelectorAll('[data-ph]').forEach(function (el) { var n = +el.dataset.ph; el.classList.toggle('done', n < cur); el.classList.toggle('now', n === cur); });
   }
 
+  function asClient(d) {
+    var o = OVERRIDE && OVERRIDE.data;
+    if (o) {
+      ['first', 'type', 'spaces', 'consult', 'length', 'address', 'who', 'walk', 'note'].forEach(function (k) { if (o[k] !== undefined) d[k] = o[k]; });
+      ['scope', 'factors'].forEach(function (k) { if (Array.isArray(o[k])) d[k] = o[k]; });
+      d.low = Number(o.low) || 0; d.high = Number(o.high) || 0;
+      d.deposit = o.deposit === '' || o.deposit === undefined ? 1500 : Number(o.deposit) || 0;
+      if (o.payUrl) d.payUrl = o.payUrl;
+      if (o.concept) d.concept = /^\//.test(o.concept) ? o.concept : '/api/portal/lead-page/' + KEY + '/img/' + encodeURIComponent(o.concept);
+      else if (o.concept === '') d.concept = '';
+    }
+    d.stage = 'ballpark'; d.draft = false; d.paid = false; d.declined = false; d.agreement = null;
+    return d;
+  }
+
   function fill(d) {
+    if (ASCLIENT) d = asClient(d);
     D = d;
     var room = d.type === 'Multiple spaces' ? ((d.spaces || '').toLowerCase() || 'project') : ROOM[d.type] || (d.type ? d.type.toLowerCase() : 'project'), Room = room.charAt(0).toUpperCase() + room.slice(1);
     document.querySelectorAll('.ld-room').forEach(function (s) { s.textContent = room; });
@@ -37,7 +58,8 @@
     document.querySelectorAll('.ld-dep').forEach(function (s) { s.textContent = money(d.deposit); });
     document.title = (d.stage === 'consult' ? 'Your ' + room + ' consultation' : 'Your ' + room + ' concept & ballpark') + ' | Sovereign Renovations';
     stageView(d.stage);
-    if (PREVIEW) { var b = $('ld-banner'); b.hidden = false; b.innerHTML = d.draft ? '<b>Draft for review</b> &middot; the client can&rsquo;t see this yet &middot; edit the ballpark on the lead in the admin portal, then publish it' : 'Your preview &middot; this is what they see &middot; opening it here doesn&rsquo;t count as them viewing it'; }
+    if (ASCLIENT) { var ab = $('ld-banner'); ab.hidden = false; ab.innerHTML = '<b>Preview as client</b> &middot; their concept &amp; ballpark page, with what&rsquo;s in the form now &middot; not published, and nothing here gets sent'; }
+    else if (PREVIEW) { var b = $('ld-banner'); b.hidden = false; b.innerHTML = d.draft ? '<b>Draft for review</b> &middot; the client can&rsquo;t see this yet &middot; edit the ballpark on the lead in the admin portal, then publish it' : 'Your preview &middot; this is what they see &middot; opening it here doesn&rsquo;t count as them viewing it'; }
 
     // Consultation
     if (d.consult) {
@@ -62,17 +84,39 @@
 
     // Ballpark
     $('ld-range').innerHTML = d.low && d.high ? money(d.low) + ' <i>&ndash;</i> ' + money(d.high) : d.low ? 'From ' + money(d.low) : 'Coming soon';
+    // Deposit to get on the schedule (no design phase): the admin marks the note with [schedule]
+    SCHED = /^\s*\[schedule\]\s*/i.test(d.note || '');
+    if (SCHED) d.note = d.note.replace(/^\s*\[schedule\]\s*/i, '');
     if (d.note) { $('ld-bnote').textContent = d.note; $('ld-bnote').hidden = false; }
+    if (SCHED) schedView();
 
     if (d.agreement) signedState();
   }
 
+  function schedView() {
+    var dep = $('deposit'); if (dep) dep.remove();
+    var dc = $('decide');
+    dc.querySelector('h2').textContent = 'Ready to get on the schedule?';
+    ['.ld-incl', '.ld-more'].forEach(function (q) { var el = dc.querySelector(q); if (el) el.remove(); });
+    var fee = dc.querySelector('.ld-fee span'); if (fee) fee.textContent = 'Deposit to get on the schedule';
+    var fine = dc.querySelector('.ld-fine'); if (fine) fine.textContent = 'Applies toward your final balance. Non-refundable.';
+    $('ld-yes').textContent = 'Yes, let\u2019s get on the schedule';
+    var bf = $('ld-bnote').parentNode.querySelectorAll('.ld-fine'); var last = bf[bf.length - 1];
+    if (last && last.id !== 'ld-bnote') last.textContent = 'A ballpark sets general expectations. It isn\u2019t a quote. We\u2019ll confirm sizes and selections and send you a detailed estimate.';
+    var ag = document.querySelector('.ld-agree');
+    if (ag) ag.innerHTML = '<p><b>Sovereign Renovations, LLC</b> will hold a spot on our schedule for your <span class="ld-room">' + esc(roomName(D)) + '</span> and send you a detailed estimate.</p><p>The <b>' + money(D.deposit) + ' deposit</b> is non-refundable and applies toward your final balance.</p>';
+    var s2 = document.querySelector('#m-yes [data-step="2"] h2'); if (s2) s2.textContent = 'Pay your deposit';
+    document.querySelectorAll('#m-yes .ld-fee span').forEach(function (x) { x.textContent = 'Deposit'; });
+    var s3 = document.querySelector('#m-yes [data-step="3"] p'); if (s3) s3.innerHTML = 'Thank you' + (D.first ? ' ' + esc(D.first) : '') + '! Once your deposit comes through, we\u2019ll reach out within a business day about your start date and detailed estimate.';
+  }
+  function roomName(d) { return d.type === 'Multiple spaces' ? ((d.spaces || '').toLowerCase() || 'project') : ROOM[d.type] || (d.type ? d.type.toLowerCase() : 'project'); }
+
   function signedState() {
     var a = D.agreement, when = new Date(a.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    $('decide').innerHTML = '<h2>Design &amp; estimate is underway!</h2><p>Design agreement signed ' + when + ' by ' + esc(a.name) + '.</p>' +
+    $('decide').innerHTML = (SCHED ? '<h2>You\u2019re on the schedule!</h2><p>Agreement signed ' : '<h2>Design &amp; estimate is underway!</h2><p>Design agreement signed ') + when + ' by ' + esc(a.name) + '.</p>' +
       (D.paid ? '<p><b>Deposit received.</b> Thank you! Watch your email for your client portal invite.</p>'
-        : (D.payUrl ? '<p>Next, pay your ' + money(D.deposit) + ' design deposit through QuickBooks.</p><a class="sr-btn gold ld-yes" href="' + esc(D.payUrl) + '" target="_blank" rel="noopener">Pay design deposit &rarr;</a>'
-          : '<p>We&rsquo;ll email you the invoice for your ' + money(D.deposit) + ' design deposit.</p>')) +
+        : (D.payUrl ? '<p>Next, pay your ' + money(D.deposit) + (SCHED ? '' : ' design') + ' deposit through QuickBooks.</p><a class="sr-btn gold ld-yes" href="' + esc(D.payUrl) + '" target="_blank" rel="noopener">Pay ' + (SCHED ? '' : 'design ') + 'deposit &rarr;</a>'
+          : '<p>We&rsquo;ll email you the invoice for your ' + money(D.deposit) + (SCHED ? '' : ' design') + ' deposit.</p>')) +
       '<div class="ld-call"><span>Questions?</span><a href="tel:+19198889594">Greg &middot; 919-888-9594</a><a href="tel:+16108831787">Ashley &middot; 610-883-1787</a></div>';
     document.querySelectorAll('.ph').forEach(function (p, i) { p.className = 'ph' + (i < 2 ? ' done' : i === 2 ? ' now' : ''); });
   }
@@ -106,7 +150,7 @@
   });
   var mo = new MutationObserver(function () {
     if (!D) return;
-    if (!D.payUrl) { pay.textContent = 'Continue'; pay.removeAttribute('target'); $('ld-paynote').textContent = 'We’ll email you the invoice for your design deposit.'; }
+    if (!D.payUrl) { pay.textContent = 'Continue'; pay.removeAttribute('target'); $('ld-paynote').textContent = SCHED ? 'We’ll email you the invoice for your deposit.' : 'We’ll email you the invoice for your design deposit.'; }
     else pay.href = D.payUrl;
   });
   mo.observe(document.getElementById('m-yes'), { attributes: true, attributeFilter: ['hidden'] });

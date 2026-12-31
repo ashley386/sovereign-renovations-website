@@ -246,7 +246,7 @@
     }
     // Boards
     var sent = boards.filter(function (b) { return b.status === undefined || b.status === 'sent'; }), drafts = boards.length - sent.length;
-    var chosen = sent.filter(function (b) { return choices[b.id] != null; }).length;
+    var chosen = sent.filter(function (b) { return SRPicks(b, choices[b.id]).length; }).length;
     set('lv-t-boards', boards.length ? '<b>' + boards.length + ' board' + (boards.length === 1 ? '' : 's') + '</b> &middot; ' + chosen + ' chosen &middot; ' + (sent.length - chosen) + ' waiting' + (drafts ? ' &middot; ' + drafts + ' draft' + (drafts === 1 ? '' : 's') : '') : 'No boards yet');
     // Dates
     var t = todayISO(), next = dates.filter(function (d) { return d.date && d.date >= t; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; })[0];
@@ -284,7 +284,7 @@
     if (cd.length) att.push('<a href="admin-dates.html"><b>' + cd.length + ' date' + (cd.length === 1 ? '' : 's') + '</b> added by ' + esc(who) + ' to plan around</a>');
     if (cf.length) att.push('<a href="admin-files.html"><b>' + cf.length + ' file' + (cf.length === 1 ? '' : 's') + '</b> uploaded by ' + esc(who) + '</a>');
     var ord = (function () { var o = {}; try { o = JSON.parse(localStorage.getItem('sr-portal-orders')) || {}; } catch (e) {} var it = o.items || {}, n = 0, sum = 0;
-      sent.forEach(function (b) { var opts = b.options || [], c = choices[b.id], p = opts.filter(function (x) { return x.id === c; })[0] || (typeof c === 'number' ? opts[c] : null); if (p && !((it[b.id] || {}).status && it[b.id].status !== 'todo')) { n++; sum += (Number((it[b.id] || {}).cost != null ? it[b.id].cost : p.cost) || 0) * (Number(p.qty) || 1); } });
+      sent.forEach(function (b) { SRPicks(b, choices[b.id]).forEach(function (p) { var s = it[b.many ? b.id + ':' + p.o.id : b.id] || {}; if (s.status && s.status !== 'todo') return; n++; sum += (Number(s.cost != null ? s.cost : p.o.cost) || 0) * (Number(b.many && s.qty != null ? s.qty : p.qty) || 1); }); });
       (o.extra || []).forEach(function (x) { if (!x.status || x.status === 'todo') { n++; sum += (Number(x.cost) || 0) * (Number(x.qty) || 1); } }); return { n: n, sum: sum }; })();
     set('lv-t-orders', ord.n ? '<b>' + ord.n + ' to order</b> &middot; ' + money(ord.sum) : 'Nothing waiting to order');
     if (ord.n) att.push('<a href="admin-orders.html"><b>' + ord.n + ' item' + (ord.n === 1 ? '' : 's') + '</b> to order &middot; ' + money(ord.sum) + '</a>');

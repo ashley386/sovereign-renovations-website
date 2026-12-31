@@ -42,7 +42,7 @@
     f.walk.value = p.walk || ''; f.scope.value = (p.scope || []).join('\n');
     f.factors.value = (p.factors || []).map(function (x) { return x.t + (x.d ? ': ' + x.d : ''); }).join('\n');
     f.low.value = p.low || ''; f.high.value = p.high || ''; f.deposit.value = p.deposit === undefined || p.deposit === '' ? 1500 : p.deposit;
-    f.note.value = p.note || ''; f.payUrl.value = p.payUrl || '';
+    var nt = p.note || ''; $('le-sched').checked = /^\s*\[schedule\]/i.test(nt); f.note.value = nt.replace(/^\s*\[schedule\]\s*/i, ''); f.payUrl.value = p.payUrl || '';
     if (!f.scope.value) useTemplate(f.type.value, true);
     setImg(p.concept); showStage();
   }
@@ -60,7 +60,7 @@
     return { first: f.first.value, type: f.type.value, spaces: f.type.value === 'Multiple spaces' ? f.spaces.value.trim() : '', stage: stage(), consult: f.consult.value, length: f.length.value, address: f.address.value, who: f.who.value,
       concept: concept, walk: url(f.walk.value), scope: f.scope.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
       factors: f.factors.value.split('\n').map(function (s) { var i = s.indexOf(':'); return i > 0 ? { t: s.slice(0, i).trim(), d: s.slice(i + 1).trim() } : { t: s.trim(), d: '' }; }).filter(function (x) { return x.t; }),
-      low: num(f.low.value), high: num(f.high.value), deposit: f.deposit.value.trim() === '' ? '' : num(f.deposit.value), note: f.note.value, payUrl: url(f.payUrl.value) };
+      low: num(f.low.value), high: num(f.high.value), deposit: f.deposit.value.trim() === '' ? '' : num(f.deposit.value), note: ($('le-sched').checked ? '[schedule] ' : '') + f.note.value, payUrl: url(f.payUrl.value) };
   }
   f.addEventListener('submit', function (e) {
     e.preventDefault(); var b = $('le-save'); b.disabled = true; b.textContent = 'Saving…';
@@ -70,6 +70,17 @@
       lead = r.lead; page = r.page; link = r.link; draft = null; drawLead(); drawDraft(); setImg(page.concept); msg('le-msg', 'Published. Their page is up to date.');
     }).catch(function () { msg('le-msg', 'That didn’t save. Please try again.'); }).then(function () { b.disabled = false; b.textContent = 'Publish to their page'; });
   });
+
+  // Preview as client: opens their concept & ballpark page as they'd see it, using what's in this form right now.
+  // Nothing is saved or published; the form values ride along in this browser's storage only.
+  function previewAsClient(e) {
+    if (e) e.preventDefault();
+    if (!lead || !lead.pageKey) { msg('le-msg', 'Their page link isn’t made yet. Publish or save a draft once, then preview.'); return; }
+    try { localStorage.setItem('sr-lead-preview-' + lead.pageKey, JSON.stringify({ at: Date.now(), data: body() })); } catch (err) {}
+    window.open(location.origin + '/portal/lead.html?k=' + lead.pageKey + '&preview=1&as=client', '_blank', 'noopener');
+  }
+  $('le-asclient').onclick = previewAsClient;
+  $('le-asclient-top').onclick = previewAsClient;
 
   // Draft for review: saved without changing the lead's page, so Greg can look it over and adjust the ballpark first.
   function draftUrl() { return lead && lead.pageKey && lead.draftKey ? location.origin + '/portal/lead.html?k=' + lead.pageKey + '&preview=1&d=' + lead.draftKey : ''; }
@@ -146,6 +157,7 @@
     var has = !!l.pageKey; link = has ? location.origin + '/portal/lead.html?k=' + l.pageKey : '';
     $('le-nolink').hidden = has; $('le-send').hidden = !has; $('le-link').value = link;
     $('le-preview').hidden = !has; if (has) $('le-preview').href = link + '&preview=1';
+    $('le-asclient-top').hidden = !has;
   }
   function setupHref(l) {
     return 'admin-setup.html?name=' + encodeURIComponent((l.name || '') + (page && page.type ? ' ' + page.type : '')) + '&type=' + encodeURIComponent(page && page.type ? (/bath|powder/i.test(page.type) ? 'Bathroom' : /laundry|mud/i.test(page.type) ? 'Laundry' : /wall/i.test(page.type) ? 'Feature wall' : /multiple/i.test(page.type) ? 'A la carte' : 'Kitchen') : '') + '&lead=' + encodeURIComponent(l.id) +
