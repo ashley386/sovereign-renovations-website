@@ -38,3 +38,13 @@
 .pa-list { list-style: none; padding: 0; margin: 0 0 16px; }
 .pa-list li { padding: 10px 0; border-bottom: 1px solid var(--sr-rule); }
 .pa-st { font-size: 13px; color: #6f6a60; }
+/* Editing a card in place */
+.ci-none { color: #a29c91; }
+.portal .ab-card .ci-err { font-size: 14px; color: #9b3b2b; margin: 0; }
+.ci-form { display: grid; gap: 12px; margin-top: 4px; }
+.ci-list + .ci-form { margin-top: 16px; }
+.ci-form .ci-src { margin: 0; }
+.ci-form .sr-btn, .ci-notes .ab-x { cursor: pointer; }
+.ci-dl dd { overflow-wrap: anywhere; min-width: 0; }
+.ci-notes p { white-space: pre-line; overflow-wrap: anywhere; }
+.ci-dl[hidden], .ci-list[hidden], .ci-form [hidden], .portal .ab-card .ci-err[hidden], .ab-mini[hidden] { display: none; }

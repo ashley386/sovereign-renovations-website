@@ -33,37 +33,20 @@
     <div class="pt-demo">Preview mockup &middot; contact details and numbers are placeholders &middot; <b>never shown to the client</b></div>
 
     <div class="sr-wrap ab-head">
-        <div><span class="sr-label">Internal &middot; only Ashley and Greg see this</span><h1>Janet Rusk</h1><p class="ci-sub">Rusk Kitchen &middot; Clayton &middot; Phase 03, Design &amp; Estimate</p></div>
-        <div class="ci-quick">
-            <a href="#" class="ci-btn">Text Janet</a><a href="#" class="ci-btn">Email Janet</a><a href="#" class="ci-btn">Directions</a>
-        </div>
+        <div><span class="sr-label">Internal &middot; only Ashley and Greg see this</span><h1 id="ci-name">Client info</h1><p class="ci-sub" id="ci-sub"></p></div>
+        <div class="ci-quick" id="ci-quick"></div>
     </div>
 
     <main class="sr-wrap ci-grid">
 
         <section class="ab-card">
-            <div class="ab-card-head"><h2>Client &amp; household</h2><button class="ab-mini ghost" type="button">Edit</button></div>
-            <dl class="ci-dl">
-                <dt>Primary contact</dt><dd>Janet Rusk</dd>
-                <dt>Phone</dt><dd>(919) 555-0142 <span class="ci-tag">Prefers text</span></dd>
-                <dt>Email</dt><dd>janet@example.com</dd>
-                <dt>Job address</dt><dd>123 Sample Ct, Clayton, NC</dd>
-                <dt>Other decision-makers</dt><dd>&mdash;</dd>
-                <dt>Best times</dt><dd>Weekday mornings</dd>
-                <dt>Kids / pets</dt><dd>One dog (friendly, keep gate closed)</dd>
-            </dl>
+            <div class="ab-card-head"><h2>Client &amp; household</h2><button class="ab-mini ghost ci-wait" type="button" id="ci-house-edit" disabled>Edit</button></div>
+            <dl class="ci-dl" id="ci-house"><dd class="ci-src">Loading&hellip;</dd></dl>
         </section>
 
         <section class="ab-card">
-            <div class="ab-card-head"><h2>Site &amp; access</h2><button class="ab-mini ghost" type="button">Edit</button></div>
-            <dl class="ci-dl">
-                <dt>Entry</dt><dd>Lockbox on side door &middot; code <span class="ci-hide">&bull;&bull;&bull;&bull;</span> <button class="ci-reveal" type="button">Show</button></dd>
-                <dt>Parking</dt><dd>Driveway OK; dumpster on right side</dd>
-                <dt>Work hours</dt><dd>8 AM&ndash;5 PM, no Sundays</dd>
-                <dt>HOA</dt><dd>Approval not needed (interior only)</dd>
-                <dt>Utilities</dt><dd>Water shutoff in garage; panel in laundry room</dd>
-                <dt>Protect</dt><dd>Existing oak floors stay &mdash; cover full path</dd>
-            </dl>
+            <div class="ab-card-head"><h2>Site &amp; access</h2><button class="ab-mini ghost ci-wait" type="button" id="ci-access-edit" disabled>Edit</button></div>
+            <dl class="ci-dl" id="ci-access"><dd class="ci-src">Loading&hellip;</dd></dl>
         </section>
 
         <section class="ab-card">
@@ -79,15 +62,8 @@
         </section>
 
         <section class="ab-card">
-            <div class="ab-card-head"><h2>Vendors &amp; trades</h2><button class="ab-mini ghost" type="button">Add</button></div>
-            <ul class="ci-list">
-                <li><b>Cabinets</b><span>Rosario &ldquo;Rosie&rdquo; Lyons &middot; Lowe&#39;s Holly Springs</span><i>Quote requested</i></li>
-                <li><b>Countertops</b><span>Cary Granite</span><i>Appointment to schedule</i></li>
-                <li><b>Tile supply</b><span>Traditions in Tile</span><i>After tile appointment</i></li>
-                <li><b>Tile install</b><span>Parker&#39;s Precision Tile</span><i>Bid in</i></li>
-                <li><b>Paint</b><span>Residential Painting Services</span><i>Bid in</i></li>
-                <li><b>Range hood</b><span>Hoodsly</span><i>Order at contract</i></li>
-            </ul>
+            <div class="ab-card-head"><h2>Vendors &amp; trades</h2><button class="ab-mini ghost ci-wait" type="button" id="ci-vendor-add" disabled>Add</button></div>
+            <ul class="ci-list" id="ci-vendors"></ul>
         </section>
 
         <section class="ab-card">
@@ -109,12 +85,9 @@
         </section>
         <section class="ab-card ci-wide">
             <div class="ab-card-head"><h2>Notes</h2><span class="ci-src">Private &middot; Ashley &amp; Greg</span></div>
-            <div class="ci-add"><textarea placeholder="Add a note (call recap, preferences, things to remember)..."></textarea><button class="sr-btn" type="button">Add note</button></div>
-            <ul class="ci-notes">
-                <li><span class="ci-who">Ashley &middot; Oct 30</span><p>Sample note: Loves the green accent idea; wants to see Bonsai in person before approving.</p></li>
-                <li><span class="ci-who">Greg &middot; Oct 26</span><p>Sample note: Engineer confirmed the kitchen/dining wall is not load-bearing.</p></li>
-                <li><span class="ci-who">Ashley &middot; Oct 23</span><p>Sample note: Estimate sent. Client asked about adding faux beams later.</p></li>
-            </ul>
+            <div class="ci-add"><textarea id="ci-note" maxlength="4000" aria-label="New note" placeholder="Add a note (call recap, preferences, things to remember)..."></textarea><button class="sr-btn ci-wait" type="button" id="ci-note-add" disabled>Add note</button></div>
+            <p class="ci-err" id="ci-note-err" role="alert" hidden>That didn&rsquo;t save. Check your connection and try again.</p>
+            <ul class="ci-notes" id="ci-notes"></ul>
         </section>
 
         <section class="ab-card ci-wide">
@@ -128,11 +101,7 @@
         </section>
 
     </main>
-    <script>
-    document.querySelectorAll('.ci-reveal').forEach(function (b) {
-        b.addEventListener('click', function () { var s = b.previousElementSibling; var on = s.dataset.on === '1'; s.textContent = on ? '••••' : '1234 (sample)'; s.dataset.on = on ? '0' : '1'; b.textContent = on ? 'Show' : 'Hide'; });
-    });
-    </script>
+    <script src="admin-client.js"></script>
     <script>
     (function () {
       var list = document.getElementById('pa-list');
@@ -154,6 +123,7 @@
         }).catch(function () { list.innerHTML = '<li class="ci-src">Couldn&rsquo;t load portal access.</li>'; });
       }
       if (window.SRPortal) load(); else document.addEventListener('sr-portal-ready', load);
+      document.addEventListener('sr-client-saved', load);
     })();
     </script>
     <script type="module" src="auth.js"></script>
