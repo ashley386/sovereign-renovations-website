@@ -228,10 +228,10 @@ for(const [a,b] of [[WC.x2+3.5,45.5],[106.5,W]]){ box(a,b,0,41,0,24,M.paint); bo
 const SX=0, SZ=63;   // knee wall 3" past the old stall/tub fronts (66" in the scan): bigger shower, still 36.5" clear to the toilet room wall for a walker
 const sfTex=floorTex.clone(); sfTex.repeat.set((W-SX)/96,(D-SZ)/48); const sf=new THREE.Mesh(new THREE.PlaneGeometry(W-SX,D-SZ),new THREE.MeshStandardMaterial({map:sfTex,roughness:0.85})); sf.rotation.x=-Math.PI/2; sf.position.set((SX+W)/2,0.06,(SZ+D)/2); sf.receiveShadow=true;
 scene.add(sf);
-// round drain kept where the existing stall drain is (scan: about 24" off the left wall, 85" off the vanity wall)
+// round drain centered on the shower (Ashley, Dec 31): middle of the 112" width, middle of the 44" depth inside the knee wall
 { const dm=new THREE.MeshStandardMaterial({color:'#b9b7b1',metalness:0.85,roughness:0.35}), dk=new THREE.MeshStandardMaterial({color:'#3a3936',roughness:0.6});
-  const r=new THREE.Mesh(new THREE.CylinderGeometry(2.25,2.25,0.12,40),dm); r.position.set(24,0.1,85); scene.add(r);
-  for(let i=-3;i<=3;i++){ const L=2*Math.sqrt(Math.max(0,1.9*1.9-(i*0.55)**2)); if(L<0.3) continue; const sl=new THREE.Mesh(new THREE.BoxGeometry(L,0.05,0.22),dk); sl.position.set(24,0.165,85+i*0.55); scene.add(sl); } }
+  const r=new THREE.Mesh(new THREE.CylinderGeometry(2.25,2.25,0.12,40),dm); r.position.set(56,0.1,91); scene.add(r);
+  for(let i=-3;i<=3;i++){ const L=2*Math.sqrt(Math.max(0,1.9*1.9-(i*0.55)**2)); if(L<0.3) continue; const sl=new THREE.Mesh(new THREE.BoxGeometry(L,0.05,0.22),dk); sl.position.set(56,0.165,91+i*0.55); scene.add(sl); } }
 // knee wall at the shower-head end: 6" thick, 42" tall, x 0..54 (walk-in) or 30..64 (walk-through), with a niche on the shower side
 const KH=42, PZ1=SZ, PZ2=SZ+6;
 // two shower layouts, toggled in the walkthrough: A = walk-in (head on the left wall, knee wall beside it),
@@ -274,8 +274,8 @@ const seg=(a,b,rA,rB)=>{ const A=new THREE.Vector3(...a),B=new THREE.Vector3(...
 // ---- layout A: walk-in. Head on the left wall, knee wall x 0..54 beside it (48 on Dec 17, stretched to 54 Dec 21 for splash), glass only on top, open toward the far wall
 TARGET=layoutA;
 kneeWall(0,54); glassX((PZ1+PZ2)/2,0.5,54,KH+1.2,78);
-cyl(3.4,0.6,M.metal,[0.4,40,82],'x'); box(0.6,2.4,39.6,40.4,77,82,M.metal,false);   // valve
-seg([0,78,90],[0.5,78,90],1.4,1.4); seg([0.5,78,90],[6,76.4,90],0.42,0.42); seg([5.8,76.5,90],[7.6,74.6,90],0.8,2.1);   // head
+cyl(3.4,0.6,M.metal,[0.4,40,91],'x'); box(0.6,2.4,39.6,40.4,86,91,M.metal,false);   // valve, centered on the shower depth (Ashley, Dec 31)
+seg([0,78,91],[0.5,78,91],1.4,1.4); seg([0.5,78,91],[6,76.4,91],0.42,0.42); seg([5.8,76.5,91],[7.6,74.6,91],0.8,2.1);   // head
 seg([1.6,36,99],[1.6,72,99],0.45,0.45); box(0,1.6,35,37,98,100,M.metal,false); box(0,1.6,71,73,98,100,M.metal,false); seg([2.6,58,99],[5,64,99],0.9,1.5);   // slide bar + handheld
 grab([16,34,D-2.2],[56,34,D-2.2],[0,0,-1]); grab([2.2,32,78],[2.2,60,78],[1,0,0]);
 grab([9,33,PZ1-2.2],[45,33,PZ1-2.2],[0,0,-1]); grab([9,37,PZ2+2.2],[45,37,PZ2+2.2],[0,0,1]);   // both faces (shower-side bar raised to 37", Dec 28) of the knee wall
@@ -396,7 +396,7 @@ function go(name){ const [p,l]=(LAYOUT==='B'&&VIEWS_B[name])||VIEWS[name]; targe
 // guided tour: walks the room on its own, with a short caption at each stop; any drag, tap, key or button stops it
 const TOUR=[
   ['entry','Welcome in. The old tub and shower stall become one zero-entry walk-in shower along the back wall.'],
-  ['shower','No curb to step over: the tile floor runs straight in, draining to a round drain where the old one is.'],
+  ['shower','No curb to step over: the tile floor runs straight in, draining to a round drain in the middle of the shower.'],
   ['inside',()=>LAYOUT==='B'?'Walk-through option: the knee wall sits in the middle with glass on top, an open way in at each end, and a grab bar on each side.':'The knee wall sits beside the shower head, with glass only on top, and a grab bar on each side.'],
   ['vanity','Your vanity, doors and countertops stay. A storage cabinet goes on the counter between the sinks, and it all gets fresh paint.'],
   ['toilet','The toilet room keeps its spot, with a grab bar beside the toilet.'],
