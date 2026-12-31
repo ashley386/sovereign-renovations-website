@@ -66,12 +66,72 @@
     }).join('') : '<li class="ap-empty">No notes yet.</li>';
   }
 
+  /* ---------- project & money, files & links, activity: read from what the other pages saved ---------- */
+  function money(n) { n = Number(n) || 0; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+  function day(d) { return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+  function page(p) { return 'admin-' + p + '.html?project=' + encodeURIComponent(P.project); }
+  function safe(u) { return /^(https?:\/\/|\/api\/portal\/)/i.test(u || '') ? u : ''; }
+  function out(u, t) { return '<a class="ci-link" href="' + esc(u) + '"' + (/^admin-/.test(u) ? '' : ' target="_blank" rel="noopener"') + '>' + t + '</a>'; }
+  function drawMoney() {
+    var d = P.doc || {}, est = d.estimate, req = d.estimateRequests || {}, con = d.contract, inv = d.invoices || [], cos = (d.upgrades && d.upgrades.cos) || [], r = [];
+    var sum = ((est && est.items) || []).filter(function (x) { return !x.removed && !x.heading; }).reduce(function (t, x) { return t + (Number(x.price) || 0); }, 0);
+    var state = !est ? '' : req.approved ? 'Approved ' + (req.approved.at ? day(req.approved.at) : '') : est.status === 'shared' ? 'Shared, not approved yet' : 'Draft';
+    var total = sum || (rec && rec.total) || 0;
+    r.push(['Estimate', (total ? '<b>' + money(total) + '</b>' : 'Not started') + (state ? ' <span class="ci-tag' + (req.approved ? ' ok' : '') + '">' + state + '</span>' : '') + ' ' + out(page('estimate'), 'Open') + (est && safe(est.qbLink) ? ' ' + out(est.qbLink, 'QuickBooks') : '')]);
+    r.push(['Contract', (d.contractSignature ? 'Signed ' + esc(d.contractSignature.date || '') : con && con.status === 'sent' ? 'Sent, not signed yet' : con ? 'Draft' : 'Not started') + (con && con.f && Number(con.f.total) ? ' &middot; ' + money(con.f.total) : '') + ' ' + out(page('contract'), 'Open')]);
+    inv.forEach(function (x) { r.push([x.title, money(x.amount) + ' <span class="ci-tag' + (x.status === 'paid' ? ' ok' : '') + '">' + (x.status === 'paid' ? 'Paid' : x.status === 'sent' ? 'Due' + (x.due ? ' ' + esc(x.due) : '') : 'Not sent') + '</span>']); });
+    r.push(['Billing', (inv.length ? '<b>' + money(inv.filter(function (x) { return x.status === 'paid'; }).reduce(function (t, x) { return t + (Number(x.amount) || 0); }, 0)) + '</b> paid so far' : 'No invoices added yet') + ' ' + out(page('invoices'), 'Open')]);
+    r.push(['Client upgrades so far', cos.length ? '<b>+' + money(cos.reduce(function (t, x) { return t + (Number(x.amt) || 0); }, 0)) + '</b> &middot; ' + cos.map(function (x) { return esc(x.title); }).join(', ') : 'None']);
+    var start = (d.dates || []).filter(function (x) { return x.sop === 'start' && x.date; })[0];
+    r.push(['Target start', (start ? day(start.date + 'T12:00:00') + (start.approx && !start.pinned ? ' (approx.)' : '') : 'Not set') + ' ' + out(page('dates'), 'Key dates')]);
+    $('ci-money').innerHTML = r.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + x[1] + '</dd>'; }).join('');
+  }
+  function drawLinks() {
+    var d = P.doc || {}, est = d.estimate || {}, a = [], seen = {};
+    var drive = rec && rec.drive ? (/^https?:/i.test(rec.drive) ? rec.drive : 'https://' + rec.drive) : '';
+    if (drive) a.push([drive, 'Drive project folder', 'Google Drive']);
+    if (est.qbLink) a.push([est.qbLink, 'QuickBooks estimate', 'QuickBooks']);
+    if (est.pdf) a.push([est.pdf.url, est.pdf.name, 'Estimate page']);
+    (est.plans || []).forEach(function (f) { a.push([f.url, f.name, 'Plans']); });
+    (d.files || []).forEach(function (f) { a.push([f.url, f.name, f.folder || 'Files']); });
+    a = a.filter(function (x) { if (!safe(x[0]) || seen[x[2] === 'Plans' ? x[1] : x[0]]) return false; seen[x[0]] = seen[x[1]] = 1; return true; });
+    function row(u, n, w, id) { return '<li' + (id ? ' data-id="' + esc(id) + '"' : '') + '><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(n) + '</a><span>' + esc(w) + (id ? ' <button class="ab-x" type="button" data-edit>Edit</button> <button class="ab-x" type="button" data-del>Remove</button>' : '') + '</span></li>'; }
+    var html = a.map(function (x) { return row(x[0], x[1], x[2]); }).concat((info.links || []).filter(function (x) { return safe(x.url); }).map(function (x) { return row(x.url, x.name, x.note, x.id); })).join('');
+    $('ci-links').innerHTML = html || '<li class="ap-empty">No files or links yet.</li>';
+  }
+  // Older things (before activity was logged one by one) come from what was saved: picks, messages, signatures, emails.
+  var showAll = false;
+  function drawActivity() {
+    var d = P.doc || {}, log = d.activity || [], a = [], done = {}, m;
+    function add(at, text, dayOnly) { var t = +new Date(at); if (t) a.push({ t: t, text: text, dayOnly: dayOnly }); }
+    log.forEach(function (x) { if (x.board) done[x.board] = 1; add(x.at, '<b>' + esc(first(x.who)) + '</b> &middot; ' + esc(x.text)); });
+    var who = '<b>' + esc(first(household().name) || 'Client') + '</b> &middot; ', when = d.choiceDates || {}, up = {};
+    ((d.upgrades && d.upgrades.cos) || []).forEach(function (x) { up[x.board] = x.amt; });
+    (d.boards || []).forEach(function (b) {
+      if (done[b.id] || !when[b.id]) return;
+      var picks = window.SRPicks(b, (d.choices || {})[b.id]); if (!picks.length) return;
+      var t = new Date(when[b.id] + ', ' + new Date().getFullYear() + ' 12:00'); if (t - Date.now() > 2 * 864e5) t.setFullYear(t.getFullYear() - 1); // saved without a year
+      add(t, who + 'Chose ' + esc(b.name) + ': ' + picks.map(function (p) { return esc((b.many ? p.qty + ' x ' : '') + (p.o.name || 'Option ' + p.o.letter)); }).join(', ') + (up[b.id] ? ' (upgrade +' + money(up[b.id]) + ')' : ''), true);
+    });
+    (d.messages || []).forEach(function (x) { add(x.at, '<b>' + esc(first(x.name)) + '</b> &middot; ' + (x.from !== 'client' ? 'Sent a message' : x.link ? 'Suggested a link' : 'Sent a message') + (x.topic ? ' (' + esc(x.topic) + ')' : '')); });
+    (d.emailLog || []).forEach(function (x) { if (x.sent) add(x.at, '<b>' + esc(first(String(x.by || '').split('@')[0]).replace(/^./, function (c) { return c.toUpperCase(); })) + '</b> &middot; Emailed: ' + esc(x.subject)); });
+    ((rec && rec.clients) || []).forEach(function (c) { if (c.firstLogin) add(c.firstLogin, '<b>' + esc(first(c.name || c.email)) + '</b> &middot; Signed in for the first time'); });
+    if ((m = (d.estimateRequests || {}).approved)) add(m.at, '<b>' + esc(first(m.name)) + '</b> &middot; Approved the estimate');
+    if ((m = d.contractSignature)) add(m.at, '<b>' + esc(first(m.name)) + '</b> &middot; Signed the contract');
+    a.sort(function (x, y) { return y.t - x.t; });
+    $('ci-activity').innerHTML = (showAll ? a : a.slice(0, 15)).map(function (x) {
+      return '<li><b>' + day(x.t) + (x.dayOnly ? '' : ', ' + new Date(x.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })) + '</b> ' + x.text + '</li>';
+    }).join('') || '<li class="ap-empty">Nothing yet.</li>';
+    $('ci-activity-all').hidden = showAll || a.length <= 15;
+  }
+  function drawRest() { drawMoney(); drawLinks(); drawActivity(); }
+
   /* ---------- saving ---------- */
   // Reads the latest copy first and changes just one card, so Ashley and Greg don't overwrite each other's cards.
   function saveInfo(section, change) {
     return P.api('project/' + P.project).then(function (doc) {
       var latest = doc.info || {}; info = latest;
-      var next = Object.assign({}, latest); next[section] = change(saved(section, section === 'vendors' || section === 'notes' ? [] : {}));
+      var next = Object.assign({}, latest); next[section] = change(saved(section, section !== 'household' && section !== 'access' ? [] : {}));
       return P.api('project/' + P.project + '/info', { method: 'PUT', body: JSON.stringify(next) }).then(function () { info = next; });
     });
   }
@@ -95,7 +155,7 @@
     f.innerHTML = fields.map(function (x) {
       var v = values[x[0]] || '';
       return '<label>' + x[1] + (x[2] ? '<select name="' + x[0] + '">' + x[2].map(function (t) { return '<option value="' + t + '"' + (t === v ? ' selected' : '') + '>' + (t || 'No preference') + '</option>'; }).join('') + '</select>'
-        : '<input type="text" name="' + x[0] + '" maxlength="' + (x[0] === 'name' ? 100 : x[0] === 'phone' ? 40 : x[0] === 'email' ? 150 : 200) + '" autocomplete="off"' + (x[0] === 'phone' ? ' inputmode="tel"' : x[0] === 'email' ? ' inputmode="email"' : '') + ' value="' + esc(v) + '">') + '</label>';
+        : '<input type="text" name="' + x[0] + '" maxlength="' + (x[0] === 'name' ? 100 : x[0] === 'phone' ? 40 : x[0] === 'email' ? 150 : x[0] === 'url' ? 1000 : 200) + '" autocomplete="off"' + (x[0] === 'phone' ? ' inputmode="tel"' : x[0] === 'email' ? ' inputmode="email"' : '') + ' value="' + esc(v) + '">') + '</label>';
     }).join('') + (o.hint ? '<p class="ci-src">' + o.hint + '</p>' : '') + '<p class="ci-err" role="alert" hidden></p><div><button class="sr-btn" type="submit">Save</button> <button class="sr-btn ghost" type="button">Cancel</button></div>';
     body.after(f); body.hidden = !o.keep; btn.hidden = true;
     function close() { f.remove(); body.hidden = false; btn.hidden = false; editing[key] = false; }
@@ -116,6 +176,15 @@
         return x ? list.map(function (y) { return y.id === x.id ? Object.assign({}, y, v) : y; }) : list.concat([Object.assign({ id: uid() }, v)]);
       });
     }, { btn: $('ci-vendor-add'), keep: !x, check: function (v) { return v.trade || v.who ? '' : 'Add a trade or a name.'; }, done: drawVendors });
+  }
+  function linkForm(x) {
+    openForm('links', $('ci-links'), [['name', 'Name'], ['url', 'Link'], ['note', 'Note']], x || {}, function (v) {
+      if (!/^https?:\/\//i.test(v.url)) v.url = 'https://' + v.url;
+      return saveInfo('links', function (list) { return x ? list.map(function (y) { return y.id === x.id ? Object.assign({}, y, v) : y; }) : list.concat([Object.assign({ id: uid() }, v)]); });
+    }, { btn: $('ci-link-add'), keep: !x, done: drawLinks, check: function (v) {
+      if (!v.name || !v.url) return 'Add a name and a link.';
+      return /\s/.test(v.url) || /^(?!https?:)[a-z][a-z0-9+.-]*:(?!\d)/i.test(v.url) || !/\./.test(v.url) ? 'Check the link. It should start with https://' : '';
+    } });
   }
   function remove(section, e, draw, label) {
     var li = e.target.closest('[data-id]'); if (!li || !confirm(label)) return;
@@ -142,6 +211,12 @@
       if (e.target.closest('[data-del]')) return remove('vendors', e, drawVendors, 'Remove this vendor?');
       if (e.target.closest('[data-edit]')) { var id = e.target.closest('[data-id]').dataset.id; vendorForm(saved('vendors', []).filter(function (x) { return x.id === id; })[0]); }
     };
+    $('ci-link-add').onclick = function () { linkForm(null); };
+    $('ci-links').onclick = function (e) {
+      if (e.target.closest('[data-del]')) return remove('links', e, drawLinks, 'Remove this link?');
+      if (e.target.closest('[data-edit]')) { var id = e.target.closest('[data-id]').dataset.id; linkForm((info.links || []).filter(function (x) { return x.id === id; })[0]); }
+    };
+    $('ci-activity-all').onclick = function () { showAll = true; drawActivity(); };
     $('ci-notes').onclick = function (e) { if (e.target.closest('[data-del]')) remove('notes', e, drawNotes, 'Delete this note?'); };
     $('ci-note-add').onclick = function () {
       var b = this, t = $('ci-note'), text = t.value.trim(); if (!text) { t.focus(); return; }
@@ -156,7 +231,7 @@
     if (!P || P.mode !== 'live') return;
     info = (P.doc && P.doc.info) || {};
     loadProject().then(function () {
-      drawHead(); drawHouse(); drawAccess(); drawVendors(); drawNotes(); wire();
+      drawHead(); drawHouse(); drawAccess(); drawVendors(); drawNotes(); drawRest(); wire();
       document.querySelectorAll('.ci-wait').forEach(function (b) { b.disabled = false; });
     }).catch(function () { $('ci-house').innerHTML = '<dd class="ci-err">Couldn’t load the client’s details. Refresh the page to try again.</dd>'; });
   }
