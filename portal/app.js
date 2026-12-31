@@ -1,6 +1,6 @@
 /* Makes the portal work like an app on a phone:
    - registers the service worker (only used for an "offline" page; no project data is stored)
-   - on admin pages, adds a bottom tab bar on phone screens: Projects · Leads · To do · More
+   - on admin pages, adds a bottom tab bar on phone screens: Projects · Leads · More
    - on the All projects page, each tab shows just that section
    - on an iPhone in Safari, shows a one-time tip for adding the app to the home screen */
 (function () {
@@ -19,10 +19,9 @@
       '.app-tabs .on{color:#181611}.app-tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}' +
       '.app-tabs i{font-style:normal;background:#c8a97e;color:#fff;border-radius:9px;font-size:10px;padding:0 5px;margin-left:2px;letter-spacing:0}' +
       'body.has-app-tabs{padding-bottom:calc(74px + env(safe-area-inset-bottom))}' +
-      'body.tab-projects .ah-leads,body.tab-projects .td{display:none!important}' +
-      'body.tab-leads .ah-filters,body.tab-leads .ah-projects,body.tab-leads .ah-archive,body.tab-leads .td,body.tab-leads .ah-stats{display:none!important}' +
-      'body.tab-todo .ah-left,body.tab-todo .ah-stats{display:none!important}' +
-      'body.tab-leads .ah-leads{margin-top:0}body.tab-leads .ah-leads .ab-card-head h2,body.tab-todo .td-head h2{display:none}' +
+      'body.tab-projects .ah-leads{display:none!important}' +
+      'body.tab-leads .ah-filters,body.tab-leads .ah-projects,body.tab-leads .ah-archive,body.tab-leads .ah-stats{display:none!important}' +
+      'body.tab-leads .ah-leads{margin-top:0}body.tab-leads .ah-leads .ab-card-head h2{display:none}' +
       '.app-sheet{position:fixed;inset:0;z-index:950;background:rgba(24,22,17,.45);display:flex;align-items:flex-end}' +
       '.app-sheet div{background:#fff;width:100%;padding:10px 0 calc(16px + env(safe-area-inset-bottom))}' +
       '.app-sheet a{display:block;padding:15px 24px;font-size:16px;color:#181611;text-decoration:none;border-bottom:1px solid #f0ebe3}' +
@@ -36,7 +35,6 @@
   var ICON = {
     projects: '<svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
     leads: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>',
-    todo: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></svg>',
     more: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg>'
   };
 
@@ -46,22 +44,21 @@
     bar.innerHTML =
       '<a href="admin-home.html#projects" data-tab="projects">' + ICON.projects + 'Projects</a>' +
       '<a href="admin-home.html#leads" data-tab="leads">' + ICON.leads + '<span>Leads<i id="app-leads-n" hidden></i></span></a>' +
-      '<a href="https://claude.ai/artifact/8B2hSHt4LgGo27fyYvnLZg" target="_blank" rel="noopener" data-ext="todo">' + ICON.todo + 'To do</a>' +
       '<button type="button" data-tab="more">' + ICON.more + 'More</button>';
     document.body.appendChild(bar); document.body.classList.add('has-app-tabs');
 
     function show(t) {
-      ['projects', 'leads', 'todo'].forEach(function (k) { document.body.classList.toggle('tab-' + k, k === t); });
+      ['projects', 'leads'].forEach(function (k) { document.body.classList.toggle('tab-' + k, k === t); });
       bar.querySelectorAll('[data-tab]').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === t); });
-      var h = document.querySelector('.ab-head h1'); if (h) h.textContent = { projects: 'Open projects', leads: 'Leads', todo: 'To do' }[t];
+      var h = document.querySelector('.ab-head h1'); if (h) h.textContent = { projects: 'Open projects', leads: 'Leads' }[t];
       window.scrollTo(0, 0);
     }
     if (home) {
       var small = window.matchMedia('(max-width:760px)');
-      var start = (location.hash || '').replace('#', ''); if (['projects', 'leads', 'todo'].indexOf(start) < 0) start = 'projects';
+      var start = (location.hash || '').replace('#', ''); if (['projects', 'leads'].indexOf(start) < 0) start = 'projects';
       if (small.matches) show(start);
       bar.querySelectorAll('a[data-tab]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); history.replaceState(null, '', '#' + a.dataset.tab); show(a.dataset.tab); }); });
-      small.addEventListener('change', function () { if (!small.matches) ['projects', 'leads', 'todo'].forEach(function (k) { document.body.classList.remove('tab-' + k); }); else show('projects'); });
+      small.addEventListener('change', function () { if (!small.matches) ['projects', 'leads'].forEach(function (k) { document.body.classList.remove('tab-' + k); }); else show('projects'); });
     }
     bar.querySelector('[data-tab=more]').addEventListener('click', function () {
       var s = document.createElement('div'); s.className = 'app-sheet';

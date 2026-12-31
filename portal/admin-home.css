@@ -93,8 +93,8 @@ a.ah-proj:hover { border-color: var(--sr-ink); }
 @media (max-width: 1100px) { .ah-arch-list { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 640px) { .ah-arch-list { grid-template-columns: 1fr; } .ah-proj-actions { float: none; margin: 10px 0; } }
 
-/* layout with to-do panel */
-.ah-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; padding-bottom: 60px; }
+/* dashboard layout */
+.ah-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; padding-bottom: 60px; }
 .ah-layout .ah-projects { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .td { position: sticky; top: 20px; background: #fff; border: 1px solid var(--sr-rule); padding: 18px 18px 14px; max-height: calc(100vh - 40px); overflow: auto; }
 .td-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--sr-ink); padding-bottom: 8px; margin-bottom: 12px; }
