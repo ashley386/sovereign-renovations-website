@@ -98,7 +98,7 @@
     if (!id) id = slug(name.replace(/\b(primary|kitchen|bath(room)?|remodel|laundry)\b/gi, '')) || slug(name) || rid();
     var hidden = {}; form.querySelectorAll('[data-vis]').forEach(function (c) { if (!c.checked) hidden[c.dataset.vis] = true; });
     var ck = (form.querySelector('input[name=ck]:checked') || {}).value, boards = [];
-    if (ck && L[ck] && !hasBoards) L[ck].items.forEach(function (it) { boards.push({ id: rid(), name: it[0], group: GROUP_OF[it[1]] || (ck === 'bath' ? 'Bath' : 'Other'), due: '', limit: '', range: '', showRange: false, note: '', status: 'draft', options: [] }); });
+    if (ck && L[ck] && !hasBoards) L[ck].items.forEach(function (it) { boards.push({ id: rid(), name: it[0], group: GROUP_OF[it[1]] || (ck === 'bath' ? 'Bath' : 'Other'), due: '', limit: '', range: '', showRange: false, note: '', status: 'draft', options: [], many: it[1] === 'Bath hardware' || undefined }); });
     var dates = Array.prototype.map.call($('su-dates').children, function (li) { return Object.assign({}, li._orig || {}, { what: li.querySelector('[data-d=what]').value.trim(), date: li.querySelector('[data-d=date]').value }); }).filter(function (d) { return d.what; });
     var body = { id: id, name: name, type: form.type.value, phase: form.phase.value, total: Number(form.total.value) || 0, contact: form.contact.value, drive: form.drive.value.trim(), address: form.address.value.trim(),
       clients: ps.map(function (c) { return { name: c.name, email: c.email, phone: c.phone }; }), visibility: hidden, boards: boards, dates: dates };
